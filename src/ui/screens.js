@@ -20,6 +20,7 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
     title.className = 'ui title';
     title.innerHTML = `<div class="title-scrim"></div><div class="lockup" data-part="title"><h1 class="display">${esc(pack.title)}</h1>${why}<button class="go plain" type="button" data-part="press">Start</button></div>`;
     root.append(title);
+    document.getElementById('boot')?.remove();   // the loading screen in index.html, now that Start is ready
     const go = title.querySelector('.go');
     go.addEventListener('click', () => flow.start());
   }

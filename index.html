@@ -15,6 +15,22 @@
 </script>
 </head>
 <body>
+<!-- Shown the moment the page opens, while the office and its people download: the title's name and job line in the
+     same place the title card puts them. The title card removes it when the Start button is ready (src/ui/screens.js). -->
+<div class="ui title boot" id="boot"><div class="lockup"><h1 class="display"></h1><p class="boot-note" role="status">Loading the office</p></div></div>
+<script>
+(function () {
+  var pack = window.__ENGINE_CONTENT__, box = document.querySelector('#boot .lockup');
+  if (!pack) return;
+  box.querySelector('h1').textContent = pack.title || '';
+  (pack.why || []).forEach(function (line, i) {
+    var p = document.createElement('p');
+    if (i === 0) p.className = 'why';
+    p.textContent = String(line).replace(/\*\*/g, '');
+    box.insertBefore(p, box.querySelector('.boot-note'));
+  });
+})();
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

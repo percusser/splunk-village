@@ -336,6 +336,13 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
 }
 .lockup p { margin: 0; max-width: 36rem; font-size: var(--s-choice); line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
 .lockup p.why { color: var(--text); }
+/* the loading screen (index.html): the title's type with no shot behind it yet, and a line where Start will be */
+.boot { position: fixed; inset: 0; background: #1a1c20; }
+.lockup .boot-note { margin-top: 0.8rem; font-weight: 700; color: var(--text); }
+@media (prefers-reduced-motion: no-preference) {
+  .lockup .boot-note::after { content: ''; display: inline-block; width: 1.5em; text-align: left; animation: boot-dots 1.2s steps(4, end) infinite; }
+  @keyframes boot-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+}
 
 /* ---- the brief: after Start, before the first step, over the same lobby shot */
 .scrim .reader.brief { width: min(40rem, calc(100vw - 2rem)); }
