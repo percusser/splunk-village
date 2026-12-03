@@ -1,0 +1,611 @@
+/* Game UI layer: Splunk Prisma dark tokens, Lexend for text and Anton for titles (both bundled), the Splunk pink-to-orange gradient as the one accent. */
+@font-face { font-family: 'Lexend'; font-weight: 400; font-display: block; src: url('../../vendor/fonts/lexend/lexend-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend'; font-weight: 500; font-display: block; src: url('../../vendor/fonts/lexend/lexend-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend'; font-weight: 600; font-display: block; src: url('../../vendor/fonts/lexend/lexend-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend'; font-weight: 700; font-display: block; src: url('../../vendor/fonts/lexend/lexend-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Anton'; font-weight: 400; font-display: block; src: url('../../vendor/fonts/anton/anton-400.woff2') format('woff2'); }
+
+:root {
+  /* Prisma dark (@splunk/themes prisma/dark.js) */
+  --page: #111215;          /* backgroundColorPage */
+  --section: #1a1c20;       /* backgroundColorSection */
+  --raised: #27292e;        /* backgroundColorPopup */
+  --line-weak: #3d3e43;     /* borderColorWeak */
+  --text: #fafafa;          /* contentColorActive */
+  --text-2: #b5b5b5;        /* contentColorDefault */
+  --text-3: #909090;        /* contentColorMuted */
+  --shadow: 0 26px 103px rgba(0, 0, 0, 0.64), 0 11px 18px rgba(0, 0, 0, 0.32), 0 3px 6px rgba(0, 0, 0, 0.3); /* overlayShadow */
+  /* Splunk brand, the same values and gradient as engines/rpg (style.css --pink/--orange). Pink is never a solid fill. */
+  --pink: #ff007f;
+  --orange: #ff9000;
+  --gradient: linear-gradient(90deg, var(--pink), var(--orange));
+  /* one scale, four sizes, tied to the window height so 1280x720 and 2560x1440 keep the same composition */
+  font-size: clamp(14px, 1.48vh, 22px);
+  --s-hint: 0.95rem;
+  --s-name: 1.15rem;
+  --s-choice: 1.25rem;
+  --s-line: 1.5rem;
+  --body: 'Lexend', sans-serif;
+  --display: 'Anton', sans-serif;   /* titles only */
+}
+
+.ui, .ui * { box-sizing: border-box; }
+.ui { font-family: var(--body); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+/* ---- dialogue: what they said on the left, your replies on the right, one short band along the bottom */
+.dialogue {
+  position: fixed; left: 50%; bottom: 1.75rem; transform: translateX(-50%);
+  width: min(80rem, calc(100vw - 2rem));
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); gap: 2rem; align-items: start;
+  background: var(--section); border-radius: 14px; box-shadow: var(--shadow);
+  padding: 1.35rem 1.5rem 1.25rem 1.9rem; overflow: hidden;
+}
+.dialogue::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--gradient); }
+.dialogue .said { display: flex; flex-direction: column; min-height: 100%; }
+.dialogue .name { font-size: var(--s-name); font-weight: 700; line-height: 1.2; margin: 0 0 0.5rem; }
+.dialogue .line { font-size: var(--s-line); font-weight: 500; line-height: 1.45; margin: 0; max-width: 40ch; text-wrap: pretty; }
+.dialogue .foot { margin-top: auto; padding-top: 0.9rem; font-size: var(--s-hint); color: var(--text-3); }
+.dialogue .foot kbd { font: inherit; font-weight: 600; color: var(--text-2); margin-right: 0.4rem; }
+.choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.choice {
+  display: flex; align-items: center; gap: 0.8rem;
+  font: 500 var(--s-choice)/1.35 var(--body); color: var(--text-2);
+  background: var(--raised); border: 2px solid transparent; border-radius: 10px;
+  padding: 0.5rem 0.9rem 0.5rem 0.6rem; text-align: left; width: 100%; cursor: pointer;
+}
+.choice .key {
+  flex: none; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 6px;
+  font-size: var(--s-hint); font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--text-2); background: var(--page); border: 1px solid var(--line-weak);
+}
+.choice:hover, .choice.on {
+  color: var(--text);
+  background: linear-gradient(var(--raised), var(--raised)) padding-box, var(--gradient) border-box;
+}
+/* the chip stays dark and the ring marks the choice: a gradient fill under the number failed contrast */
+.choice.on .key, .choice:hover .key { background: var(--page); border-color: var(--line-weak); color: var(--text); }
+.choice:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialogue { animation: rise 0.32s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes rise { from { transform: translate(-50%, 0.75rem); opacity: 0.6; } }
+}
+
+/* ---- reader: what you're looking at stays on the left, what it says opens on the right. Plaques, posters, binders and
+   resource stands all use this panel; the pack decides what is in it. */
+.reader {
+  --w: min(36rem, 44vw); position: fixed; top: 0; bottom: 0; right: max(1.5rem, calc(25vw - var(--w) / 2)); margin-block: auto;
+  height: fit-content; max-height: calc(100vh - 3rem); width: var(--w);   /* centered in the right half of the screen */
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--section); border-radius: 14px; box-shadow: var(--shadow);
+}
+.reader::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--gradient); }
+.reader header { display: flex; align-items: flex-start; gap: 1rem; padding: 1.6rem 1.6rem 1rem 1.9rem; }
+.reader header > div { flex: 1; }
+.reader h1 { margin: 0; font-size: var(--s-line); font-weight: 700; line-height: 1.25; }
+.reader .where { margin: 0.3rem 0 0; font-size: var(--s-hint); color: var(--text-3); }
+.reader .close, .sum .pdf .close {
+  flex: none; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.35rem 0.4rem;
+  font: 600 var(--s-hint)/1 var(--body); color: var(--text-2); background: var(--raised);
+  border: 1px solid var(--line-weak); border-radius: 999px; cursor: pointer;
+}
+.reader .close kbd { font: inherit; padding: 0.25rem 0.45rem; border-radius: 999px; background: var(--page); color: var(--text-2); }
+.reader .close:hover, .sum .pdf .close:hover { color: var(--text); border-color: var(--text-3); }
+.reader .close:focus-visible, .sum .pdf .close:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.reader .body { flex: 1; overflow-y: auto; padding: 0 1.9rem 1.5rem; font-size: var(--s-name); line-height: 1.6; color: var(--text-2); }
+.reader .body p { margin: 0 0 0.9rem; max-width: 62ch; }
+.reader .body h2 { margin: 1.4rem 0 0.6rem; font-size: var(--s-name); font-weight: 700; color: var(--text); line-height: 1.3; }
+.reader .body strong { color: var(--text); font-weight: 600; }
+.reader .links { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.reader .links a {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.2rem 1rem; padding: 0.75rem 1rem;
+  background: var(--raised); border: 2px solid transparent; border-radius: 10px; color: var(--text-2); text-decoration: none; line-height: 1.4;
+}
+.reader .links a b { color: var(--text); font-weight: 600; }
+.reader .links a span { grid-column: 1; font-size: var(--s-hint); }
+.reader .links a i { grid-row: 1 / span 2; grid-column: 2; font-style: normal; font-weight: 600; color: var(--text-3); }
+.reader .links a:hover { background: linear-gradient(var(--raised), var(--raised)) padding-box, var(--gradient) border-box; }
+.reader .links a:hover i { color: var(--text); }
+.reader .links a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* the notebook line: what reading this added, and how much of this area is found */
+.reader footer { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.6rem 1rem; padding: 1rem 1.9rem 1.3rem; background: var(--page); font-size: var(--s-hint); color: var(--text-2); }
+.reader footer b { color: var(--text); font-weight: 600; }
+.reader footer .count { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.reader footer .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.reader footer .bar span { display: block; height: 100%; width: var(--done, 0%); background: var(--gradient); border-radius: 3px; }
+/* ---- long read (binders, guides, resource pages): a wider page that fills the height, larger text at a reading
+   measure, turned page by page with the arrow keys instead of scrolled. The object stays in view on the left. */
+.reader.long {
+  --w: min(54rem, 62vw); right: max(1.5rem, calc((64vw - var(--w)) / 2));
+  height: auto; top: 1.5rem; bottom: 1.5rem;
+}
+.reader.long header { padding: 1.8rem 1.8rem 1.2rem 2.4rem; }
+.reader.long .body { padding: 0 2.4rem 1rem; font-size: var(--s-choice); line-height: 1.65; overflow-y: auto; }
+.reader.long .body p { max-width: 64ch; margin-bottom: 1.05rem; }
+.reader.long .body h2 { font-size: var(--s-choice); margin-top: 1.6rem; }
+.reader.long .body h2:first-child { margin-top: 0; }
+.reader.long .body ul { margin: 0 0 1.05rem; padding-left: 1.3rem; max-width: 62ch; }
+.reader.long .body li { margin-bottom: 0.45rem; }
+.reader.long .body li::marker { color: var(--text-3); }
+.pager { display: flex; align-items: center; gap: 1rem; padding: 0.9rem 2.4rem; border-top: 1px solid var(--line-weak); font-size: var(--s-hint); color: var(--text-2); }
+.pager .of { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.pager button {
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.85rem; border-radius: 8px; cursor: pointer;
+  font: 600 var(--s-hint)/1 var(--body); color: var(--text); background: var(--raised); border: 1px solid var(--line-weak);
+}
+.pager button kbd { font: inherit; color: var(--text-3); }
+.pager button:hover { border-color: var(--text-3); }
+.pager button:disabled { color: var(--text-3); background: none; cursor: default; }
+.pager button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.reader.long footer { padding-inline: 2.4rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .reader { animation: slide 0.36s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes slide { from { transform: translateX(1.5rem); opacity: 0.5; } }
+}
+
+/* ---- notebook: the same panel, one section per area with its count and bar, then what was read there */
+.reader.notebook .body section + section { margin-top: 1.4rem; }
+.reader.notebook .area { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; }
+.reader.notebook .area h2 { margin: 0; }
+.reader.notebook .area .count { font-size: var(--s-hint); font-variant-numeric: tabular-nums; }
+.reader.notebook .bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; margin-bottom: 0.8rem; }
+.reader.notebook .bar span { display: block; height: 100%; width: var(--done, 0%); background: var(--gradient); border-radius: 3px; }
+/* rooms (packs with room summaries): two columns of rooms; a checked-off room opens its summary, the rest say why not */
+.reader.notebook .rooms { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; }
+.reader.notebook .rooms a, .reader.notebook .rooms .off {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0.9rem; height: 100%; box-sizing: border-box;
+  border: 2px solid transparent; border-radius: 10px; line-height: 1.4; text-decoration: none;
+}
+.reader.notebook .rooms a { background: var(--raised); color: var(--text-2); }
+.reader.notebook .rooms a b { color: var(--text); font-weight: 600; }
+.reader.notebook .rooms a i { font-style: normal; font-weight: 600; color: var(--text-3); }
+.reader.notebook .rooms a:hover { background: linear-gradient(var(--raised), var(--raised)) padding-box, var(--gradient) border-box; }
+.reader.notebook .rooms a:hover i { color: var(--text); }
+.reader.notebook .rooms a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.reader.notebook .rooms .off { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; border: 1px dashed var(--line-weak); color: var(--text-3); }
+.reader.notebook .rooms .off b { font-weight: 600; color: var(--text-2); }
+.reader.notebook .rooms .off span { font-size: var(--s-hint); }
+.reader.notebook footer.act { gap: 1rem; }
+.reader.notebook footer.act .go:disabled { opacity: 0.6; cursor: progress; }
+.reader.notebook footer.act span, .sum .pdf p, .sum .note { text-wrap: pretty; }   /* no word left alone on the last line */
+
+/* ---- what E does right now, beside the thing it uses */
+.prompt {
+  position: fixed; bottom: 1.5rem; display: flex; align-items: center; gap: 0.6rem; pointer-events: none;
+  font-size: var(--s-hint); font-weight: 600; line-height: 1.4; color: var(--text);
+  background: rgba(17, 18, 21, 0.86); border-radius: 10px; box-shadow: var(--shadow);
+}
+.prompt { left: 50%; transform: translateX(-50%); padding: 0.5rem 0.95rem 0.5rem 0.5rem; font-size: var(--s-name); }
+.prompt kbd, .hint-walk kbd {
+  display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 0.4rem; margin-right: 0.4rem;
+  font: 600 var(--s-hint)/1 var(--body); color: var(--text); background: var(--raised); border: 1px solid var(--line-weak); border-radius: 6px;
+}
+.prompt kbd { margin-right: 0; }
+.prompt[hidden] { display: none; }
+/* beside the target: left/top set each frame from the engine (src/ui/reader.js) */
+.prompt.beside { bottom: auto; transform: translateY(-50%); }
+/* a plaque too long for this window: the same width, as tall as the window, turned page by page */
+.reader.paged { height: auto; top: 1.5rem; bottom: 1.5rem; }
+.reader.paged .pager { padding-inline: 1.9rem; }
+/* a list cut into one part per item for paging still reads as one list */
+.reader .body ul.part { margin-bottom: 0; }
+.reader .body ul.part.end { margin-bottom: 1.05rem; }
+
+/* ===== screens and parts the engine adds around the world ===== */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+svg.mk { width: 1.1rem; height: 1.1rem; flex: none; }
+kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-radius: 6px; background: var(--page); color: var(--text-2); border: 1px solid var(--line-weak); }
+.display { font-family: var(--display); font-weight: 400; }
+[hidden] { display: none !important; }
+
+/* one-word button, same face as a chosen reply */
+.go {
+  display: inline-flex; align-items: center; gap: 0.7rem; cursor: pointer;
+  font: 600 var(--s-choice)/1.2 var(--body); color: var(--text);
+  position: relative; background: var(--raised); border: 0; border-radius: 10px; padding: calc(0.5rem + 2px) calc(1.1rem + 2px) calc(0.5rem + 2px) calc(0.6rem + 2px);
+}
+.go.plain { padding-left: calc(1.1rem + 2px); }
+/* the same pink-to-orange ring the chosen reply has, drawn as a mask so the label sits on one flat color */
+.go::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; background: var(--gradient); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.go:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.reader footer.act { display: flex; justify-content: space-between; align-items: center; }
+.reader footer.act .count { color: var(--text-2); }
+
+/* ---- conversation */
+.dialogue .name { display: flex; align-items: baseline; gap: 0.8rem; }
+.dialogue .name .role { font-size: var(--s-hint); font-weight: 400; color: var(--text-3); }
+.dialogue .foot { display: flex; align-items: center; gap: 1.5rem; }
+.dialogue .foot .of { margin-left: auto; font-variant-numeric: tabular-nums; }
+.dialogue .line b { font-weight: 700; }
+.dialogue.lines, .dialogue.alone { grid-template-columns: minmax(0, 1fr) auto; }
+.dialogue.alone { grid-template-columns: minmax(0, 1fr); }
+.dialogue.lines .choices { align-self: end; }
+.choice .key.wide { width: auto; padding: 0 0.5rem; }
+.choice .txt { flex: 1; }
+.choice .tag { display: inline-flex; align-items: center; gap: 0.4rem; font-size: var(--s-hint); font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.choice.asked { color: var(--text-3); }
+.choice.asked .key { color: var(--text-3); }
+
+/* ---- progress, small and always on */
+.hudwrap { position: fixed; top: 1.5rem; right: 1.5rem; display: grid; gap: 0.5rem; justify-items: end; width: 19rem; pointer-events: none; }
+.hud {
+  width: 19rem; padding: 0.9rem 1.1rem 1rem;
+  background: rgba(26, 28, 32, 0.95); border-radius: 12px; box-shadow: var(--shadow); color: var(--text-2);
+}
+.hud .top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
+.hud h2 { margin: 0; font-size: var(--s-name); font-weight: 700; color: var(--text); line-height: 1.3; }
+.hud .n { font-size: var(--s-hint); font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.hud ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-size: var(--s-hint); line-height: 1.4; }
+.hud li { display: flex; align-items: center; gap: 0.6rem; font-weight: 500; color: var(--text); }
+.hud li.done { color: var(--text-2); }
+.tick { flex: none; display: grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 5px; border: 2px solid var(--text-3); color: var(--text); }
+.tick svg { width: 0.85rem; height: 0.85rem; }
+.done .tick, .tick.on { border-color: transparent; background: linear-gradient(var(--raised), var(--raised)) padding-box, var(--gradient) border-box; }
+.hud li.fresh { margin: 0 -0.5rem; padding: 0.25rem 0.5rem; border-radius: 8px; background: var(--raised); color: var(--text); font-weight: 600; }
+.hud.pill { width: auto; display: inline-flex; align-items: baseline; gap: 0.5rem; padding: 0.55rem 1rem; border-radius: 10px; font-size: var(--s-name); color: var(--text-2); }
+.hud.pill b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.hudwrap .hint { margin: 0; padding: 0.7rem 1rem; width: 100%; background: rgba(26, 28, 32, 0.95); border-radius: 12px; box-shadow: var(--shadow); font-size: var(--s-hint); line-height: 1.5; color: var(--text-2); }
+.toast {
+  position: fixed; top: 1.5rem; left: var(--toast-x, 50%); transform: translateX(-50%); display: flex; align-items: center; gap: 0.8rem;
+  padding: 0.65rem 1.2rem 0.65rem 0.7rem; background: var(--section); border-radius: 12px; box-shadow: var(--shadow);
+  font-size: var(--s-name); color: var(--text-2); white-space: nowrap; pointer-events: none; max-width: calc(100vw - 2rem);
+}
+.toast > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+.toast .tick { width: 1.7rem; height: 1.7rem; border-radius: 8px; }
+.toast .tick.say { border: 0; }
+.toast .tick svg { width: 1.1rem; height: 1.1rem; }
+.toast b { color: var(--text); font-weight: 700; }
+.toast .n { margin-left: 0.6rem; font-size: var(--s-hint); font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: toast 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes toast { from { transform: translate(-50%, -0.75rem); opacity: 0; } }
+  .hint-walk { transition: opacity 0.6s ease; }
+}
+
+/* ---- the menu button, and the one-time walking hint */
+.top-btns { position: fixed; top: 1.5rem; left: 1.5rem; display: flex; gap: 0.5rem; }
+.menu-btn {
+  display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;
+  padding: 0.4rem 0.9rem 0.4rem 0.45rem; font: 600 var(--s-hint)/1.2 var(--body); color: var(--text);
+  background: rgba(17, 18, 21, 0.86); border: 0; border-radius: 10px; box-shadow: var(--shadow);
+}
+.menu-btn kbd { font: inherit; padding: 0.25rem 0.45rem; border-radius: 6px; background: var(--raised); border: 1px solid var(--line-weak); color: var(--text-2); }
+.menu-btn:hover { background: var(--section); }
+.menu-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.hint-walk {
+  position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); display: flex; gap: 1.4rem; align-items: center; pointer-events: none;
+  padding: 0.55rem 1.1rem; font-size: var(--s-name); font-weight: 600; color: var(--text);
+  background: rgba(17, 18, 21, 0.86); border-radius: 10px; box-shadow: var(--shadow);
+}
+.hint-walk.gone { opacity: 0; }
+.hint-walk span { display: inline-flex; align-items: center; white-space: nowrap; }
+
+/* ---- menu and how to play: the same panel, in the middle of a dimmed screen */
+.scrim { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(17, 18, 21, 0.55); }
+.scrim .reader { position: static; margin: 0; width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 3rem); }
+.reader.menu .body { padding-bottom: 1.6rem; }
+.reader.menu .choices { gap: 0.55rem; }
+.reader.menu .choice { font-weight: 600; color: var(--text); }
+.reader.help .keys { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+.reader.help .keys li { display: grid; grid-template-columns: 9.6rem 1fr; gap: 1rem; align-items: center; line-height: 1.45; }
+.reader.help .chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.reader.help .chips kbd.k { min-width: 1.9rem; text-align: center; }
+.reader.help .does { color: var(--text); }
+.reader.help .note { margin: 1rem 0 0; padding-top: 0.9rem; border-top: 1px solid var(--line-weak); font-size: var(--s-hint); line-height: 1.5; color: var(--text-2); }
+.reader.help footer.act { justify-content: flex-end; padding-block: 1rem; }
+
+/* ---- questions */
+.reader.ask { --w: min(38rem, 46vw); }
+.reader.ask header { padding-bottom: 1.1rem; }
+.reader.ask .body { padding-bottom: 1.3rem; }
+.reader.ask .choices { gap: 0.55rem; }
+.choice.dim { color: var(--text-3); cursor: default; }
+.choice.dim .key { color: var(--text-3); }
+.choice.right, .choice.reveal { color: var(--text); background: linear-gradient(var(--raised), var(--raised)) padding-box, var(--gradient) border-box; cursor: default; }
+.choice.wrong { color: var(--text); border-color: var(--text-3); cursor: default; }
+.choice.right .tag, .choice.reveal .tag, .choice.wrong .tag { color: var(--text); }
+.reader .body .why { margin: 1rem 0 0; max-width: none; padding: 0.8rem 1rem; border-radius: 10px; background: var(--page); font-size: var(--s-name); line-height: 1.55; color: var(--text-2); }
+.why b { color: var(--text); font-weight: 700; }
+.dialogue .choices .go { justify-content: center; }
+.dialogue .ask-actions { display: flex; justify-content: flex-end; margin-top: 0.8rem; }
+/* five or more choices in one stack took over half the screen: they sit two across, each answer tag under its text */
+@media (min-width: 761px) {
+  .dialogue.many { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .dialogue.many .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dialogue.many .choices > li { display: grid; }
+  .dialogue.many .ask-actions { grid-column: 1 / -1; display: flex; }
+  .dialogue.many .choice { flex-wrap: wrap; row-gap: 0.1rem; }
+  .dialogue.many .choice .txt { flex-basis: calc(100% - 2.6rem); }
+  .dialogue.many .choice .tag { flex-basis: 100%; padding-left: 2.6rem; }
+}
+
+/* ---- title: the engine's fixed wide shot is the whole screen; the type sits in the lower left where the shot is floor and desk */
+.title-scrim {
+  position: fixed; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(0deg, rgba(17, 18, 21, 0.94) 0%, rgba(17, 18, 21, 0.86) 22%, rgba(17, 18, 21, 0) 52%),
+    linear-gradient(90deg, rgba(17, 18, 21, 0.6) 0%, rgba(17, 18, 21, 0) 60%);
+}
+.lockup { position: fixed; left: 5vw; bottom: 7vh; right: 5vw; display: grid; justify-items: start; gap: 1.1rem; }
+.lockup h1 {
+  margin: 0; font-size: min(6.4rem, 9vw, 17vh); line-height: 1.1; letter-spacing: -0.01em; color: var(--text); text-wrap: balance;
+  text-shadow: 0 3px 0 rgba(17, 18, 21, 0.55), 0 8px 24px rgba(17, 18, 21, 0.5);
+}
+.lockup p { margin: 0; max-width: 36rem; font-size: var(--s-choice); line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
+.lockup p.why { color: var(--text); }
+
+/* ---- the brief: after Start, before the first step, over the same lobby shot */
+.scrim .reader.brief { width: min(40rem, calc(100vw - 2rem)); }
+.reader.brief header { padding-bottom: 0.6rem; }
+.reader.brief .body { padding-bottom: 1.2rem; }
+.reader.brief .body h2 { margin: 1.2rem 0 0.5rem; }
+.reader.brief .body p { margin-bottom: 0; }
+.reader.brief .situation { color: var(--text); }
+/* the goal: one line under the situation, in the heavier weight */
+.reader.brief .goal { margin-top: 0.7rem; color: var(--text); font-weight: 600; }
+.reader.brief .obj-intro { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.35rem; }
+.reader.brief .obj-intro li { color: var(--text); }
+.reader.brief .obj-intro li::marker { color: var(--text-3); }
+.reader.brief footer.act { gap: 1rem; }
+.reader.brief footer .close { padding-left: 0.85rem; }
+.reader.brief footer .go { padding: calc(0.5rem + 2px) calc(1.6rem + 2px); }
+/* a short, wide screen (a phone on its side): a wide card with the two parts side by side, so nothing scrolls */
+@media (max-height: 480px) and (min-width: 600px) {
+  .scrim .reader.brief { width: min(70rem, calc(100vw - 2rem)); }
+  .reader.brief .body p { max-width: none; }
+  .reader.brief .cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
+  .reader.brief .cols:has(> :only-child) { grid-template-columns: 1fr; }
+  .reader.brief .body h2 { margin-top: 0; }
+  .reader.brief footer.act { padding-top: 0.6rem; padding-bottom: 0.8rem; }
+}
+/* the smallest phones on their side: the same, in the smaller text size */
+@media (max-height: 480px) and (min-width: 600px) and (max-width: 760px) {
+  .reader.brief .body { font-size: var(--s-hint); }
+  .reader.brief .body h2 { font-size: var(--s-hint); }
+  .reader.brief header { padding-top: 1rem; }
+}
+.lockup .go { margin-top: 0.8rem; padding: calc(0.7rem + 2px) calc(2.2rem + 2px); font-size: var(--s-line); font-weight: 700; }
+
+/* ---- end: one high shot of the whole floor is the record; every required person and thing has a name tag at its projected spot.
+   .etag makes no stacking layer of its own, so every label (z 2) sits over every line and dot (z 1), whichever tag they belong to */
+.tags { position: fixed; inset: 0; pointer-events: none; isolation: isolate; }
+.etag { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; }
+.etag .dot, .etag .lead { z-index: 1; }
+.etag .lab, .etag.miss .q { z-index: 2; }
+.etag .dot { position: absolute; left: -0.4rem; top: -0.4rem; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--text); border: 2px solid var(--page); box-shadow: 0 1px 4px rgba(17, 18, 21, 0.5); }
+.etag .lead { position: absolute; left: 0; top: -1px; height: 2px; background: var(--page); transform-origin: 0 50%; transform: rotate(var(--a)); width: var(--len); }
+.etag .lab {
+  position: absolute; left: var(--dx); top: var(--dy); display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap;
+  padding: 0.3rem 0.75rem 0.3rem 0.6rem; border-radius: 999px; background: rgba(17, 18, 21, 0.95); box-shadow: 0 3px 8px rgba(17, 18, 21, 0.4);
+  font-size: var(--s-hint); font-weight: 600; line-height: 1.4; color: var(--text);
+}
+.etag .lab.r { transform: translate(0, -50%); }
+.etag .lab.l { transform: translate(-100%, -50%); }
+.etag .lab svg { width: 1rem; height: 1rem; flex: none; }
+.etag.miss .q {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  background: rgba(17, 18, 21, 0.95); border: 2px dashed var(--text-2); box-shadow: 0 3px 8px rgba(17, 18, 21, 0.4);
+  font-size: var(--s-name); font-weight: 700; line-height: 1; color: var(--text);
+}
+.sum { position: fixed; top: 1.5rem; left: 1.5rem; width: 21rem; max-height: calc(100vh - 3rem); overflow-y: auto; background: var(--section); border-radius: 14px; box-shadow: var(--shadow); }
+.sum .in { padding: 1.4rem 1.4rem 0.4rem; }
+.sum h1 { margin: 0 0 1rem; font-size: var(--s-line); line-height: 1.25; color: var(--text); text-wrap: balance; }
+.obj-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.sum .obj-list { margin: 0 0 1rem; }
+.sum .obj-list li { display: flex; align-items: center; gap: 0.7rem; font-size: var(--s-name); font-weight: 600; line-height: 1.4; color: var(--text); }
+.obj-mark { width: 1.25rem; height: 1.25rem; flex: none; color: var(--text); }
+.sum .result { margin: 0 0 0.8rem; padding-top: 0.9rem; border-top: 1px solid var(--line-weak); display: flex; justify-content: space-between; gap: 1rem; font-size: var(--s-name); line-height: 1.4; color: var(--text-2); }
+.sum .result b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sum .note { margin: 0 0 1rem; font-size: var(--s-hint); line-height: 1.5; color: var(--text-2); }
+.sum footer { display: flex; justify-content: flex-end; padding: 0.9rem 1.4rem 1.2rem; }
+.sum .pdf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0 1.4rem; padding-top: 0.9rem; border-top: 1px solid var(--line-weak); }
+.sum .pdf p { margin: 0; font-size: var(--s-hint); line-height: 1.5; color: var(--text-2); }
+.sum .pdf .close { padding-left: 0.85rem; }
+.sum footer .go { padding: calc(0.5rem + 2px) calc(1.6rem + 2px); }
+
+/* ---- narrow and short windows: stack the conversation, give panels the width */
+@media (max-width: 760px) {
+  .dialogue, .dialogue.lines { grid-template-columns: minmax(0, 1fr); gap: 0.9rem; bottom: 1rem; padding: 1.1rem 1.1rem 1rem; }
+  .dialogue .line { max-width: none; }
+  /* an answered choice puts its tag on a line of its own here: beside the text it squeezed a long choice to six lines */
+  .dialogue.question .choice { flex-wrap: wrap; row-gap: 0.15rem; }
+  .dialogue.question .choice .txt { flex-basis: calc(100% - 2.6rem); }
+  .dialogue.question .choice .tag { flex-basis: 100%; padding-left: 2.6rem; }
+  /* a long reason over four long choices is taller than a small phone: the question's text takes the choice size,
+     and the panel scrolls before it can leave the screen */
+  .dialogue.question .line { font-size: var(--s-choice); }
+  .dialogue { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+  .reader, .reader.long, .reader.ask { --w: calc(100vw - 2rem); right: 1rem; top: 5rem; bottom: 1rem; height: auto; max-height: none; margin-block: 0; }
+  .hudwrap { width: auto; max-width: calc(100vw - 8rem); left: auto; right: 1rem; top: 1rem; }
+  .hud { width: auto; }
+  .top-btns { top: 1rem; left: 1rem; }
+  /* a banner too long for a narrow screen goes to a second line; it is never cut short */
+  .toast { top: 4.2rem; width: max-content; white-space: normal; line-height: 1.4; }
+  .toast .tick, .toast .n { flex: none; white-space: nowrap; }
+  .sum { top: auto; bottom: 1rem; left: 1rem; right: 1rem; width: auto; max-height: 55vh; }
+  .lockup { left: 1.5rem; right: 1.5rem; bottom: 4vh; }
+  .scrim .reader { top: auto; bottom: auto; height: fit-content; max-height: calc(100vh - 2rem); }
+}
+/* a short phone held upright (375x667): a question with a long reason gets tighter rows, so Next stays on screen */
+@media (max-width: 760px) and (max-height: 700px) {
+  .dialogue.question { gap: 0.6rem; padding: 0.9rem 1rem 0.8rem; }
+  .dialogue.question .choice { padding-block: 0.3rem; }
+  .dialogue.question .choices { gap: 0.3rem; }
+  .dialogue.question .foot { padding-top: 0.5rem; }
+  .dialogue.question .ask-actions { margin-top: 0.3rem; }
+}
+@media (max-height: 480px) and (min-width: 761px) {
+  .dialogue { bottom: 1rem; padding: 0.9rem 1.3rem 0.8rem 1.5rem; gap: 1.5rem; }
+  .dialogue .line { font-size: var(--s-choice); }
+  /* a question's choices get the wider side here: with an answer tag beside them, long choices ran to four lines
+     and pushed the panel off the top of a phone held sideways */
+  .dialogue.question { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .dialogue.question .ask-actions { margin-top: 0.3rem; }
+  .dialogue { max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; }
+  .choice { padding-block: 0.3rem; }
+  .hud { padding: 0.6rem 0.9rem 0.7rem; }
+  .hud ul { gap: 0.2rem; }
+  .reader { max-height: calc(100vh - 2rem); }
+  .title-scrim { background: linear-gradient(90deg, rgba(17, 18, 21, 0.9), rgba(17, 18, 21, 0.7) 55%, rgba(17, 18, 21, 0.15)); }
+  .scrim .reader.help { width: min(52rem, calc(100vw - 2rem)); }
+  .reader.help .keys { gap: 0.4rem; }
+  .reader.help .keys li { grid-template-columns: 9.6rem 1fr; gap: 0.4rem; }
+  .reader.help .chips { flex-wrap: nowrap; }  .reader.help .note { margin-top: 0.7rem; padding-top: 0.6rem; }
+  .reader header { padding-top: 1rem; padding-bottom: 0.6rem; }
+  .reader .body { padding-bottom: 0.8rem; }
+  .sum { width: 27rem; }   /* wider and shorter: each objective on one line, so Finish shows without scrolling */
+  .sum .in { padding-top: 1rem; }
+  .sum footer { padding-top: 0.6rem; padding-bottom: 0.9rem; }
+  .sum h1, .sum .obj-list, .sum .note { margin-bottom: 0.6rem; }
+  .sum .obj-list { gap: 0.35rem; }
+  .lockup { bottom: 5vh; gap: 0.6rem; }
+  .lockup p { font-size: var(--s-name); }
+  .lockup .go { margin-top: 0.2rem; padding-block: calc(0.4rem + 2px); }
+}
+
+/* ---- the map screen (map packs): it cuts in over the dimmed world, one panel with the key on the left and the floor
+   plan on the right, drawn by src/ui/map-plan.js */
+.map-screen {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 1.5rem;
+  background: rgba(17, 18, 21, 0.78);
+}
+.map-panel {
+  position: relative; overflow: hidden;
+  width: min(100%, 118rem); height: min(100%, 64rem);
+  display: grid; grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr); gap: 2rem;
+  background: var(--section); border-radius: 14px; box-shadow: var(--shadow);
+  padding: 2.2rem 2.2rem 2.2rem 2.4rem;
+}
+.map-panel::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--gradient); }
+
+.map-side { display: flex; flex-direction: column; min-height: 0; }
+.map-side h1 { margin: 0; font-size: 4.2rem; line-height: 1; letter-spacing: 0.01em; color: var(--text); }
+.map-count { margin: 1.4rem 0 0.7rem; font-size: var(--s-name); line-height: 1.4; color: var(--text-2); }
+.map-count b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.map-bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+.map-bar span { display: block; height: 100%; background: var(--gradient); border-radius: 3px; }
+
+.map-key { list-style: none; margin: 2.2rem 0 0; padding: 0; display: grid; gap: 0.9rem; font-size: var(--s-hint); line-height: 1.4; color: var(--text-2); }
+.map-key li { display: grid; grid-template-columns: 2.2rem 1fr; align-items: center; gap: 0.8rem; }
+.map-key svg { width: 2.2rem; height: auto; overflow: visible; }
+
+.map-close {
+  margin-top: auto; align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.85rem 0.35rem 0.4rem;
+  font: 600 var(--s-hint)/1 var(--body); color: var(--text-2); background: var(--raised);
+  border: 1px solid var(--line-weak); border-radius: 999px; cursor: pointer;
+}
+.map-close kbd { font: inherit; padding: 0.25rem 0.5rem; border-radius: 999px; background: var(--page); color: var(--text-2); }
+.map-close:hover { color: var(--text); border-color: var(--text-3); }
+.map-close:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.map-plan { min-width: 0; min-height: 0; display: grid; place-items: center; }
+.map-plan .plan { width: 100%; height: 100%; display: block; }
+
+/* the plan, in meters: the floor, the lounge and cafe, enclosed rooms with walls, open areas without */
+.plan .shell { fill: #202227; stroke: #0b0c0e; stroke-width: 0.5; }
+.plan .front-door { fill: #202227; }
+.plan .area { fill: #1b1c20; }
+.plan .area-name { font: 500 0.8px var(--body); fill: var(--text-3); }
+.plan .walls { fill: #0b0c0e; }
+.plan .door { fill: #202227; }
+.plan .room { stroke-width: 0.12; }
+.plan .room.new { fill: #16171a; stroke: #6e7077; stroke-dasharray: 0.4 0.3; }
+.plan .room.seen { fill: #34363d; stroke: #8b8d94; }
+.plan .room.done { fill: #3b3d45; stroke: url(#plan-grad); stroke-width: 0.2; }
+.plan .room.open.new { fill: #1d1e23; }
+
+.plan .name { font: 600 0.9px var(--body); fill: var(--text); }
+.plan .name.new { fill: var(--text-2); font-weight: 500; }
+/* a name the You marker stands on, in a room too small to move it clear: a dark edge keeps the letters whole */
+.plan .over .name { paint-order: stroke; stroke: #0b0c0e; stroke-width: 0.26px; stroke-linejoin: round; }
+.plan .num { display: none; }
+.plan .num circle { fill: var(--page); stroke: #8b8d94; stroke-width: 0.1; }
+.plan .num text { font: 600 1.4px var(--body); fill: var(--text); }
+.plan .done-tag rect { fill: var(--page); }
+.plan .done-tag path { fill: none; stroke: var(--text); stroke-width: 0.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the marker where the learner stands: a dark disc in a ring of the brand gradient, with a white arrow */
+.plan .you circle { fill: rgba(17, 18, 21, 0.72); stroke: url(#plan-grad); stroke-width: 0.2; }
+.plan .you path { fill: var(--text); }
+.plan .you-tag rect { fill: var(--text); }
+.plan .you-tag text { font: 700 0.78px var(--body); fill: var(--page); }
+
+/* over the real view from above (.real): only a room not entered yet is marked, and every name sits on a dark plate */
+.plan.real .room.new { fill: rgba(17, 18, 21, 0.5); stroke: var(--text); stroke-width: 0.12; stroke-dasharray: 0.5 0.36; }
+.plan.real .plate { fill: var(--page); }
+.plan.real .done-tag rect { fill: none; }
+.plan.real .name.new { fill: var(--text); font-weight: 600; }
+.plan.real .area-name { font-weight: 600; fill: var(--text); paint-order: stroke; stroke: #0b0c0e; stroke-width: 0.24px; stroke-linejoin: round; }
+.plan.real .you circle { fill: rgba(17, 18, 21, 0.82); stroke-width: 0.24; }
+
+/* the key's swatches match the plan */
+.map-key .k-new { fill: #16171a; stroke: #6e7077; stroke-width: 1.5; stroke-dasharray: 3 2.2; }
+.map-key .k-seen { fill: #34363d; stroke: #8b8d94; stroke-width: 1.5; }
+.map-key .k-done { fill: #3b3d45; stroke: url(#key-grad); stroke-width: 2; }
+.map-key .k-tick { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.map-key .k-you { fill: rgba(17, 18, 21, 0.72); stroke: url(#key-grad); stroke-width: 1.6; }
+.map-key .k-arrow { fill: var(--text); }
+
+/* the room list: only on small screens, where names don't fit inside the rooms and the plan shows numbers */
+.map-rooms { display: none; list-style: none; margin: 0; padding: 0; font-size: var(--s-hint); line-height: 1.4; color: var(--text-2); }
+.map-rooms li { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 0.5rem; align-items: center; }
+.map-rooms .n { font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.map-rooms .here { margin-left: 0.5rem; padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--text); color: var(--page); font-weight: 700; }
+.map-rooms .st { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-3); }
+.map-rooms .st.done { color: var(--text); font-weight: 600; }
+.map-rooms .st svg { width: 0.9rem; height: 0.9rem; }
+.map-rooms .st path { fill: none; stroke: var(--text); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 900px), (max-height: 560px) {
+  .plan .name, .plan .done-tag, .plan .you-tag, .plan .area-name, .plan .plate { display: none; }
+  .plan .num { display: inline; }
+  .map-key { display: none; }
+  .map-rooms { display: grid; gap: 0.25rem; margin-top: 1rem; }
+  .map-side h1 { font-size: 2.4rem; }
+  .map-count { margin-top: 0.6rem; }
+}
+@media (max-height: 560px) {
+  .map-panel { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 1rem 1.2rem; gap: 1rem; }
+  .map-rooms { grid-template-columns: 1fr; gap: 0.1rem; margin-top: 0.6rem; }
+  .map-count { margin: 0.4rem 0; }
+}
+
+/* short and wide screens (a phone on its side): Close sits beside the title, so the room list never pushes it off */
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+  .map-side { position: relative; }
+  .map-close { position: absolute; top: 0.1rem; right: 0; margin: 0; }
+}
+
+/* narrow and upright screens: the key goes on top, the plan below */
+@media (max-aspect-ratio: 1/1) {
+  .map-panel { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); padding: 1.4rem; gap: 1rem; }
+  .map-close { position: absolute; top: 1.4rem; right: 1.4rem; margin: 0; }
+}
+
+/* the real view: the building itself from straight above fills the screen behind (the map's `map` shot); the panel is
+   a card beside it and the names are laid over the floor by src/ui/map.js */
+.map-screen.real { background: none; }
+.map-screen.real .map-panel { width: 100%; height: 100%; padding: 0; overflow: visible; background: none; border-radius: 0; box-shadow: none; }
+.map-screen.real .map-panel::before { content: none; }
+.map-screen.real .map-side {
+  position: relative; overflow: hidden; padding: 2.2rem 2rem 2rem 2.2rem;
+  background: var(--section); border-radius: 14px; box-shadow: var(--shadow);
+  align-self: start; max-height: 100%;
+}
+.map-screen.real .map-close { margin-top: 2.2rem; }
+.map-screen.real .map-side::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--gradient); }
+.map-screen.real .map-plan .plan { position: fixed; }
+.map-screen.real .k-new { fill: rgba(17, 18, 21, 0.5); stroke: var(--text); }
+@media (max-height: 560px) {
+  .map-screen.real { padding: 0.8rem; }
+  .map-screen.real .map-side { padding: 1rem 1.2rem; }
+  .map-screen.real .map-close { top: 1rem; right: 1.2rem; margin: 0; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .map-screen.real { padding: 0.8rem; }
+  .map-screen.real .map-side { padding: 1.2rem 1.4rem; }
+  .map-screen.real .map-close { top: 1.2rem; right: 1.4rem; margin: 0; }
+}
