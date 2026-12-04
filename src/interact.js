@@ -111,7 +111,8 @@ export function createInteract({ scene, camera, dom, bus, player, isLocked = () 
   // mouse wins over a nearer person whose bounds the ray only passes; a click beside a body still counts when no
   // body is hit. What hides the point that was clicked (a wall, a pane) cancels it; a desk or a counter below a
   // seated person's head does not. A click on a lead's speech bubble is a click on the lead.
-  function pickFar() {
+  // strict: only a body or a bubble the ray really hits (for the cursor), not the nearest person it passes
+  function pickFar(strict = false) {
     ray.setFromCamera(ndc, camera);
     let best = null, bestD = Infinity, near = null, nearD = Infinity;
     for (const t of targets) {
@@ -124,7 +125,7 @@ export function createInteract({ scene, camera, dom, bus, player, isLocked = () 
     // the bubble is in front of whoever the ray reaches behind it
     const m = api.markerPick?.(ray), lead = m && m.distance < bestD && targets.find((x) => x.id === m.id);
     if (lead) { best = lead; bestD = m.distance; }
-    if (!best) { best = near; bestD = nearD; }
+    if (!best && !strict) { best = near; bestD = nearD; }
     if (!best) return null;
     ray.far = bestD;
     const wall = ray.intersectObjects(world.blockers, false)[0];
@@ -217,9 +218,9 @@ export function createInteract({ scene, camera, dom, bus, player, isLocked = () 
   }
 
   // the mouse: an arrow, a pointer over something usable, a closed hand while dragging the camera
-  let cursor = '';
+  let cursor = '', farHover = null;
   function setCursor() {
-    const want = press?.drag ? 'grabbing' : hover && !isLocked() ? 'pointer' : '';
+    const want = press?.drag ? 'grabbing' : (hover || farHover) && !isLocked() ? 'pointer' : '';
     if (want !== cursor) { cursor = want; dom.style.cursor = want; }
   }
 
@@ -233,7 +234,8 @@ export function createInteract({ scene, camera, dom, bus, player, isLocked = () 
   function update(dt) {
     if (isLocked()) { stepGlow(dt); setCursor(); return; }
     sinceRay += dt;
-    if (moved && sinceRay >= 1 / INTERACT.hoverHz) { hover = pick(); moved = false; sinceRay = 0; }
+    // a person or thing further off under the mouse gets the pointer too, since a click walks to them
+    if (moved && sinceRay >= 1 / INTERACT.hoverHz) { hover = pick(); farHover = !hover && pointerIn && !looking() && !press?.drag ? pickFar(true) : null; moved = false; sinceRay = 0; }
     else if (hover && (reachOf(hover) > limitOf(hover) + INTERACT.hover || facingOf(hover) > INTERACT.hoverFacing)) hover = null;
     // the camera or a person can move under a still mouse: re-test now and then
     if (!moved && sinceRay > 0.25 && pointerIn) moved = true;

@@ -56,6 +56,7 @@ export const PEOPLE = {
   // downloaded with the skin): no smoothing and none of the seated arm fixes below (typing elbows, chair roll-in,
   // hands to the lap or off the thighs, wrist caps). Their desk is fitted to the clip instead (data.js drop, seat).
   asMade: ['freya-mixamo'],
+  unsmoothed: ['sit-talk'],   // clips played as baked on every model (see loadModel)
   wristMax: 0.4,         // rad, the most a wrist bends from the line of the forearm (a safety net; the built clips stay well inside it)
   // for a seated person whose post says hands: 'lap' (no desk in reach), and in talk only when the body has no seated
   // talk clip (the seated talk clips pose the arms over the legs themselves; pulling them to the thighs as well drove
@@ -105,7 +106,9 @@ function loadModel(name) {
       // single-sided material; the shadow pass then drew only their back faces, and their own clothes and faces were
       // shadowed in patches that changed from frame to frame (Tyler, 2026-12-03).
       toonify(gltf.scene, {}, 'skin', { side: THREE.DoubleSide });
-      if (!PEOPLE.asMade.includes(name)) for (const clip of gltf.animations) if (clip.name !== PEOPLE.clips.walk) smoothClip(clip);
+      // the seated talk is baked straight from Mixamo (no frame-by-frame arm push), so it has no pops to smooth, and
+      // smoothing by key count wiped out its gestures (Tyler, 2026-12-04: "no spasming, no hands through thighs")
+      if (!PEOPLE.asMade.includes(name)) for (const clip of gltf.animations) if (clip.name !== PEOPLE.clips.walk && !PEOPLE.unsmoothed.includes(clip.name)) smoothClip(clip);
       return { gltf, used: 0, stride: measureStride(gltf) };
     }));
   }

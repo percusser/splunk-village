@@ -41,6 +41,11 @@
   padding: 1.35rem 1.5rem 1.25rem 1.9rem; overflow: hidden;
 }
 .dialogue::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--gradient); }
+/* a question to answer: the panel is outlined all round in the brand gradient, with a tag by the name */
+.dialogue.question { border: 2px solid transparent; background: linear-gradient(var(--section), var(--section)) padding-box, var(--gradient) border-box; }
+.dialogue.question::before { display: none; }
+.dialogue .name .ask-tag { display: inline-flex; align-items: center; gap: 0.3rem; align-self: center; padding: 0.2rem 0.65rem 0.2rem 0.45rem; border-radius: 999px; background: var(--gradient); color: #111215; font-size: var(--s-hint); font-weight: 700; line-height: 1.2; }
+.dialogue .name .ask-tag .mk { width: 1.05em; height: 1.05em; }
 .dialogue .said { display: flex; flex-direction: column; min-height: 100%; }
 .dialogue .name { font-size: var(--s-name); font-weight: 700; line-height: 1.2; margin: 0 0 0.5rem; }
 .dialogue .line { font-size: var(--s-line); font-weight: 500; line-height: 1.45; margin: 0; max-width: 40ch; text-wrap: pretty; }
@@ -369,6 +374,10 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
 .reader.brief .body h2 { margin: 1.2rem 0 0.5rem; }
 .reader.brief .body p { margin-bottom: 0; }
 .reader.brief .situation { color: var(--text); }
+/* the first move sits beside Begin, the last thing read before play */
+.reader.brief footer.act { gap: 0.75rem 1rem; flex-wrap: wrap; }
+.reader.brief footer.act .first { flex: 1 1 14rem; margin: 0; font-size: var(--s-name); font-weight: 700; line-height: 1.4; color: var(--text); text-wrap: pretty; }
+.boot[data-ready] { cursor: pointer; z-index: 3; }
 /* the goal: one line under the situation, in the heavier weight */
 .reader.brief .goal { margin-top: 0.7rem; color: var(--text); font-weight: 600; }
 .reader.brief .obj-intro { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.35rem; }
@@ -538,13 +547,12 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
 .plan .walls { fill: #0b0c0e; }
 .plan .door { fill: #202227; }
 .plan .room { stroke-width: 0.12; }
-.plan .room.new { fill: #16171a; stroke: #6e7077; stroke-dasharray: 0.4 0.3; }
-.plan .room.seen { fill: #34363d; stroke: #8b8d94; }
-.plan .room.done { fill: #3b3d45; stroke: url(#plan-grad); stroke-width: 0.2; }
-.plan .room.open.new { fill: #1d1e23; }
+.plan .room.todo { fill: #16171a; stroke: url(#plan-grad); stroke-width: 0.24; }
+.plan .room.done { fill: #2a2c32; stroke: #55575e; }
+.plan .room.open.todo { fill: #1d1e23; }
 
 .plan .name { font: 600 0.9px var(--body); fill: var(--text); }
-.plan .name.new { fill: var(--text-2); font-weight: 500; }
+.plan .name.done { fill: var(--text-2); font-weight: 500; }
 /* a name the You marker stands on, in a room too small to move it clear: a dark edge keeps the letters whole */
 .plan .over .name { paint-order: stroke; stroke: #0b0c0e; stroke-width: 0.26px; stroke-linejoin: round; }
 .plan .num { display: none; }
@@ -560,17 +568,19 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
 .plan .you-tag text { font: 700 0.78px var(--body); fill: var(--page); }
 
 /* over the real view from above (.real): only a room not entered yet is marked, and every name sits on a dark plate */
-.plan.real .room.new { fill: rgba(17, 18, 21, 0.5); stroke: var(--text); stroke-width: 0.12; stroke-dasharray: 0.5 0.36; }
+/* still to do: a solid brand-gradient outline; done: dimmed, no outline, a check under the name */
+.plan.real .room.todo { fill: none; stroke: url(#plan-grad); stroke-width: 0.3; }
+.plan.real .room.done { fill: rgba(17, 18, 21, 0.62); stroke: none; }
 .plan.real .plate { fill: var(--page); }
 .plan.real .done-tag rect { fill: none; }
-.plan.real .name.new { fill: var(--text); font-weight: 600; }
+.plan.real .name.todo { fill: var(--text); font-weight: 600; }
+.plan.real .name.done { fill: var(--text-2); }
 .plan.real .area-name { font-weight: 600; fill: var(--text); paint-order: stroke; stroke: #0b0c0e; stroke-width: 0.24px; stroke-linejoin: round; }
 .plan.real .you circle { fill: rgba(17, 18, 21, 0.82); stroke-width: 0.24; }
 
 /* the key's swatches match the plan */
-.map-key .k-new { fill: #16171a; stroke: #6e7077; stroke-width: 1.5; stroke-dasharray: 3 2.2; }
-.map-key .k-seen { fill: #34363d; stroke: #8b8d94; stroke-width: 1.5; }
-.map-key .k-done { fill: #3b3d45; stroke: url(#key-grad); stroke-width: 2; }
+.map-key .k-todo { fill: #16171a; stroke: url(#key-grad-todo); stroke-width: 2.4; }
+.map-key .k-done { fill: #2a2c32; stroke: #55575e; stroke-width: 1.5; }
 .map-key .k-tick { fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .map-key .k-you { fill: rgba(17, 18, 21, 0.72); stroke: url(#key-grad); stroke-width: 1.6; }
 .map-key .k-arrow { fill: var(--text); }
@@ -623,7 +633,7 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
 .map-screen.real .map-close { margin-top: 2.2rem; }
 .map-screen.real .map-side::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--gradient); }
 .map-screen.real .map-plan .plan { position: fixed; }
-.map-screen.real .k-new { fill: rgba(17, 18, 21, 0.5); stroke: var(--text); }
+.map-screen.real .k-todo { fill: rgba(17, 18, 21, 0.3); }
 @media (max-height: 560px) {
   .map-screen.real { padding: 0.8rem; }
   .map-screen.real .map-side { padding: 1rem 1.2rem; }

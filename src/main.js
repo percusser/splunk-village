@@ -183,7 +183,7 @@ const markerFade = (o) => { marker.material.opacity = marker.children[0].materia
 marker.position.y = 0.03; marker.visible = false; marker.renderOrder = 2; marker.layers.set(LAYER_NO_INK);
 scene.add(marker);
 // every click answers on the floor (Tyler, 2026-12-03: "there is no feedback on screen when I click on something"):
-// the marker pops in, and a ring spreads out from the spot and fades; a click on a person or a thing rings at its foot
+// the marker pops in where the walk ends, and a ring spreads out from it and fades
 const ripple = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.19, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
 ripple.renderOrder = 3; ripple.layers.set(LAYER_NO_INK); ripple.visible = false; scene.add(ripple);
 const CLICK = { pop: 0.22, ring: 0.55, grow: 2.6 };   // s the marker takes to pop in; s the ring lasts; how far it spreads (x)
@@ -230,9 +230,11 @@ engine.interact.onClick = (ndc, far) => {
   if (!pts) { route = null; marker.visible = false; return; }
   route = { pts, i: 0, target: far, stuck: 0 };
   const end = pts[pts.length - 1];
-  marker.position.set(far ? gx : end.x, 0.03, far ? gz : end.z);
-  marker.visible = !far; markerFade(1);
-  clicked(far ? gx : end.x, far ? gz : end.z);
+  // the marker stands where the walk ends, a person's too, until the player gets there (Tyler, 2026-12-04: "We need
+  // the visual animated indicator wherever it is I click to show thats where I'm walking")
+  marker.position.set(end.x, 0.03, end.z);
+  marker.visible = true; markerFade(1);
+  clicked(end.x, end.z);
 };
 window.__nav = nav; window.__walkTo = (x, z) => { const pts = nav.path(player.x, player.z, x, z); route = pts && { pts, i: 0, target: null, stuck: 0 }; return pts; };
 

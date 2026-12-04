@@ -4,7 +4,7 @@
 // What the learner has heard is kept by src/progress.js: this panel emits 'talk-lines-done' { id } after the last line
 // and 'topic-heard' { id, topic } after a topic's last line, and reads progress.heard(id) back for the Asked tags.
 // A question can come due during a talk (the room's last person is done), so it is looked up again at every step.
-import { CHECK, CROSS, esc, inline } from './icons.js';
+import { ASK, CHECK, CROSS, esc, inline } from './icons.js';
 
 export function createTalkUI({ engine, flow, labels, root = document.body }) {
   const { bus, conversation, progress } = engine;
@@ -86,6 +86,15 @@ export function createTalkUI({ engine, flow, labels, root = document.body }) {
     const { item, index } = due;
     st.cur = due;
     const ans = Q.answers.get(item.id);
+    // the person sets the question up first, in their own words (the pack's `lead`), so it never comes out of nowhere
+    // (Tyler, 2026-12-04: "There is no lead up to it")
+    if (!ans && item.lead && st.led !== item.id) {
+      frame('lines'); speak(st.id);
+      el.innerHTML = `<div class="said">${head(p)}<p class="line">${inline(item.lead)}</p>${foot()}</div><ul class="choices">${button(' ', 'Next')}</ul>`;
+      st.keys = null;
+      st.primary = () => { st.led = item.id; view(); };
+      return;
+    }
     // five or more choices sit two across (ui.css, `.dialogue.many`), so the panel stays a band along the bottom
     frame(item.choices.length >= 5 ? 'question many' : 'question'); speak(st.id);
     const of = Q.when === 'room' ? '' : `Question ${index + 1} of ${Q.total}`;
@@ -104,7 +113,10 @@ export function createTalkUI({ engine, flow, labels, root = document.body }) {
     const line = ans
       ? (item.why ? inline(item.why) : ans.right ? 'Right.' : 'Not quite.')
       : inline(item.text);
-    el.innerHTML = `<div class="said">${head(p)}<p class="line">${line}</p>${foot(of)}</div><ul class="choices">${choices}${ans ? `<li class="ask-actions"><button class="go plain" type="button" data-k=" ">Next</button></li>` : ''}</ul>`;
+    // the question looks unlike the talk around it: an outlined panel and a tag with a word and a mark, so it reads as
+    // something to do (Tyler, 2026-12-04: "it just blends in with the rest of the dialog stuff")
+    const tag = `<span class="ask-tag">${ASK}${ans ? 'Your answer' : 'Your turn'}</span>`;
+    el.innerHTML = `<div class="said">${head(p).replace('</p>', `${tag}</p>`)}<p class="line">${line}</p>${foot(of)}</div><ul class="choices">${choices}${ans ? `<li class="ask-actions"><button class="go plain" type="button" data-k=" ">Next</button></li>` : ''}</ul>`;
     st.keys = ans ? null : (k) => { Q.answer(item.id, k - 1); view(); };
     st.primary = ans ? () => { st.cur = null; view(); } : null;
   }

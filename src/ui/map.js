@@ -6,7 +6,9 @@ import { drawPlan } from './map-plan.js';
 import { esc } from './icons.js';
 
 const TICK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>';
-const WORD = { new: 'Not visited', seen: 'Visited', done: 'Checked off' };
+// two states only, what is left and what is done (Tyler, 2026-12-04: Not visited, Visited and Checked off "doesnt clearly
+// differentiate enough what is still to be done")
+const WORD = { todo: 'To do', done: 'Done' };
 
 export function createMapUI({ engine, flow, labels, player, shots, root = document.body }) {
   const { progress, map, pack } = engine;
@@ -23,8 +25,7 @@ export function createMapUI({ engine, flow, labels, player, shots, root = docume
   (function frame() { btn.hidden = !(flow.state === 'play' && !engine.locked); requestAnimationFrame(frame); })();
 
   function state() {
-    const entered = new Set(progress.entered);
-    return Object.fromEntries(ids.map((id) => [id, progress.roomDone(id) ? 'done' : entered.has(id) ? 'seen' : 'new']));
+    return Object.fromEntries(ids.map((id) => [id, progress.roomDone(id) ? 'done' : 'todo']));
   }
   function show() {
     el?.remove();
@@ -36,12 +37,11 @@ export function createMapUI({ engine, flow, labels, player, shots, root = docume
     el.className = `ui map-screen${real ? ' real' : ''}`;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Map');
     el.innerHTML = `<div class="map-panel"><section class="map-side"><h1 class="display">Map</h1>`
-      + `<p class="map-count"><b>${done} of ${ids.length}</b> rooms checked off</p>`
+      + `<p class="map-count"><b>${done} of ${ids.length}</b> rooms done</p>`
       + `<div class="map-bar" aria-hidden="true"><span style="width:${(100 * done) / Math.max(1, ids.length)}%"></span></div>`
       + '<ul class="map-key" aria-label="Key">'
-      + '<li><svg viewBox="0 0 24 18" aria-hidden="true"><rect class="k-new" x="1.5" y="1.5" width="21" height="15" rx="2"/></svg>Not visited</li>'
-      + (real ? '' : '<li><svg viewBox="0 0 24 18" aria-hidden="true"><rect class="k-seen" x="1.5" y="1.5" width="21" height="15" rx="2"/></svg>Visited</li>')
-      + '<li><svg viewBox="0 0 24 18" aria-hidden="true"><defs><linearGradient id="key-grad"><stop offset="0" stop-color="#ff007f"/><stop offset="1" stop-color="#ff9000"/></linearGradient></defs><rect class="k-done" x="1.5" y="1.5" width="21" height="15" rx="2"/><path class="k-tick" d="M7.5 9.3l3 3 6-6.6"/></svg>Checked off</li>'
+      + '<li><svg viewBox="0 0 24 18" aria-hidden="true"><defs><linearGradient id="key-grad-todo"><stop offset="0" stop-color="#ff007f"/><stop offset="1" stop-color="#ff9000"/></linearGradient></defs><rect class="k-todo" x="1.5" y="1.5" width="21" height="15" rx="2"/></svg>To do</li>'
+      + '<li><svg viewBox="0 0 24 18" aria-hidden="true"><defs><linearGradient id="key-grad"><stop offset="0" stop-color="#ff007f"/><stop offset="1" stop-color="#ff9000"/></linearGradient></defs><rect class="k-done" x="1.5" y="1.5" width="21" height="15" rx="2"/><path class="k-tick" d="M7.5 9.3l3 3 6-6.6"/></svg>Done</li>'
       + '<li><svg viewBox="0 0 24 18" aria-hidden="true"><circle class="k-you" cx="12" cy="9" r="7.5"/><path class="k-arrow" d="M12 4.2l3.6 8.2-3.6-1.8-3.6 1.8z"/></svg>Where you are</li></ul>'
       + `<ol class="map-rooms" aria-label="Rooms">${ids.map((id, i) => `<li><span class="n">${i + 1}</span><span>${esc(names[id])}${id === here ? '<span class="here">You</span>' : ''}</span><span class="st ${st[id]}">${st[id] === 'done' ? TICK : ''}${WORD[st[id]]}</span></li>`).join('')}</ol>`
       + '<button class="map-close" type="button"><kbd>Q</kbd>Close</button></section>'

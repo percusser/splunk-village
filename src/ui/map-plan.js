@@ -5,7 +5,7 @@
 //
 // drawPlan(map, { names, state, player, real }) returns an SVG string:
 //   names   room id -> the name the learner reads (from the pack); rooms with no name are drawn but not labeled
-//   state   room id -> 'new' (not entered yet) | 'seen' (entered) | 'done' (checked off)
+//   state   room id -> 'todo' | 'done' (checked off)
 //   player  { x, z, heading } or null; heading 0 faces -z (north, up on the plan)
 //   real    true over the real view: no drawn floor, walls or doors, and every name on a dark plate
 // Status never rests on color: a room not entered has a dashed outline (and is dimmed), an entered room is clear, and
@@ -24,7 +24,7 @@ function lines(name, narrow = false) {
 }
 
 const CHECK = 'M-0.42 0.02l0.28 0.28 0.56-0.62';
-const YOU = 1.05;   // m, the radius of the marker where the learner stands
+const YOU = 0.6;    // m, the radius of the marker where the learner stands (1.05 was "way too large", Tyler 2026-12-04)
 
 export function drawPlan(map, { names = {}, state = {}, player = null, real = false } = {}) {
   const f = map.floor;
@@ -51,10 +51,11 @@ export function drawPlan(map, { names = {}, state = {}, player = null, real = fa
   for (const [id, r] of Object.entries(map.rooms)) {
     const [rx0, rz0, rx1, rz1] = r.box;
     const cx = (rx0 + rx1) / 2, cz = (rz0 + rz1) / 2;
-    const st = state[id] ?? 'new';
+    const st = state[id] ?? 'todo';
     if (real) {
-      // over the real view: only a room not entered yet is marked, dimmed inside a dashed outline
-      if (st === 'new') out.push(`<rect class="room new" x="${rx0}" y="${rz0}" width="${rx1 - rx0}" height="${rz1 - rz0}" rx="0.2"/>`);
+      // over the real view: a room still to do is outlined in the brand gradient; a done one is dimmed (and its name
+      // carries a check mark)
+      out.push(`<rect class="room ${st}" x="${rx0}" y="${rz0}" width="${rx1 - rx0}" height="${rz1 - rz0}" rx="0.2"/>`);
     } else if (r.door) {
       // an enclosed room: its walls, then its status fill a hair inside, then the door as a gap in the wall
       out.push(`<rect class="walls" x="${rx0}" y="${rz0}" width="${rx1 - rx0}" height="${rz1 - rz0}"/>`);
@@ -130,10 +131,11 @@ export function drawPlan(map, { names = {}, state = {}, player = null, real = fa
     // the tag goes above the marker, or below it when above would sit on a room's name
     const on = (tz) => spots.some(([x, z, w, h]) => Math.abs(player.x - x) < w + 1.15 && Math.abs(player.z + tz - z) < h + 0.52);
     // over a name that covers the marker, the tag sits just above that name
-    const ty = covered ? covered[0] - 0.6 - player.z : on(-1.85) && !on(1.85) ? 1.85 : -1.85;
-    out.push(`<g class="you" transform="translate(${player.x} ${player.z})">`
-      + `<circle r="${YOU}"/><path transform="rotate(${deg})" d="M0 -0.7L0.52 0.48 0 0.22 -0.52 0.48z"/></g>`);
-    out.push(...over);
+    const T = YOU + 0.8, ty = covered ? covered[0] - 0.6 - player.z : on(-T) && !on(T) ? T : -T;
+    // over the real view a name sits on a solid plate, so the marker goes on top of it, never under it
+    const you = `<g class="you" transform="translate(${player.x} ${player.z})">`
+      + `<circle r="${YOU}"/><path transform="rotate(${deg}) scale(${(YOU / 1.05).toFixed(3)})" d="M0 -0.7L0.52 0.48 0 0.22 -0.52 0.48z"/></g>`;
+    if (real) out.push(...over, you); else out.push(you, ...over);
     out.push(`<g class="you" transform="translate(${player.x} ${player.z})">`
       + `<g class="you-tag" transform="translate(0 ${ty})"><rect x="-1.15" y="-0.52" width="2.3" height="1.04" rx="0.52"/><text text-anchor="middle" dominant-baseline="middle" y="0.04">You</text></g></g>`);
   } else {

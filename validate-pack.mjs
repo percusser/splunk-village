@@ -25,6 +25,7 @@ export function validatePack(pack) {
   if (!isText(pack.id)) fail('id is required (string)');
   if (!isText(pack.title)) fail('title is required (string)');
   if (pack.intro !== undefined && typeof pack.intro !== 'string') fail('intro must be a string');
+  for (const k of ['goal', 'firstStep']) if (pack[k] !== undefined && typeof pack[k] !== 'string') fail(`${k} must be a string`);
 
   const map = MAP_DATA[pack.map];
   if (!map) { fail(`map "${pack.map}" is not a map of this engine (maps: ${Object.keys(MAP_DATA).join(', ')})`); return problems; }
@@ -161,6 +162,7 @@ export function validatePack(pack) {
         if (!Array.isArray(q.choices) || q.choices.length < 2 || !q.choices.every(isText)) fail(`question "${q.id}": choices must be an array of at least 2 text answers`);
         else if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer >= q.choices.length) fail(`question "${q.id}": answer must be the index of a choice (0 to ${q.choices.length - 1})`);
         if (q.why !== undefined && typeof q.why !== 'string') fail(`question "${q.id}": why must be text`);
+        if (q.lead !== undefined && typeof q.lead !== 'string') fail(`question "${q.id}": lead must be text`);
         if (qs.when === 'room' && !(pack.rooms && q.room in pack.rooms)) fail(`question "${q.id}": room "${q.room}" is not in this pack's rooms`);
       }
     }

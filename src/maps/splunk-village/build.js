@@ -26,7 +26,8 @@ function hangSign(B, p, text, x, z, across) {
     g.fillText(text, pw / 2, ph * 0.5);
   });
   const w = pw / SIGN_PX, y = SIGN_Y + SIGN_H / 2;
-  B.box(p.frame, across ? w : SIGN_T, SIGN_H, across ? SIGN_T : w, x, y, z, { shadow: false });
+  // B.box takes the bottom height, not the middle: the board and the rods start at their bottoms
+  B.box(p.frame, across ? w : SIGN_T, SIGN_H, across ? SIGN_T : w, x, SIGN_Y, z, { shadow: false });
   const mat = toon({ color: 0xffffff, map: tex, emissive: 0.6 });
   for (const s of [1, -1]) {
     const face = new THREE.PlaneGeometry(w, SIGN_H);
@@ -36,7 +37,7 @@ function hangSign(B, p, text, x, z, across) {
     B.add(face, mat, { shadow: false });
   }
   const top = SIGN_Y + SIGN_H, off = w / 2 - 0.18;
-  for (const o of [-off, off]) B.box(p.frame, 0.015, H - top, 0.015, x + (across ? o : 0), top + (H - top) / 2, z + (across ? 0 : o), { shadow: false });
+  for (const o of [-off, off]) B.box(p.frame, 0.015, H - top, 0.015, x + (across ? o : 0), top, z + (across ? 0 : o), { shadow: false });
 }
 
 export async function buildVillage(scene, p, data, pack) {
@@ -77,16 +78,15 @@ export async function buildVillage(scene, p, data, pack) {
         hangSign(B, p, named(id), sx, sz, side === 'n' || side === 's');
       }
     } else if (id !== 'lobby') {
-      // open area: a floor patch the size of the area, and its sign over the open side. No walls: the player walks
+      // open area: a floor patch the size of the area, and its sign over the middle. No walls: the player walks
       // straight in.
       // the patch is its top face only, 8 mm over the floor and under any rug: a box's thin sides drew as a dotted line
       const patch = new THREE.PlaneGeometry(rx1 - rx0, rz1 - rz0);
       patch.rotateX(-Math.PI / 2); patch.translate((rx0 + rx1) / 2, 0.008, (rz0 + rz1) / 2);
       B.add(patch, p.rug ?? 0xd8cbb4, { shadow: false });
+      // its sign hangs over the middle of the area (Tyler, 2026-12-04), facing the side people come in from
       const side = r.face;
-      const [sx, sz] = side === 'n' ? [(rx0 + rx1) / 2, rz0] : side === 's' ? [(rx0 + rx1) / 2, rz1]
-        : side === 'w' ? [rx0, (rz0 + rz1) / 2] : [rx1, (rz0 + rz1) / 2];
-      if (named(id)) hangSign(B, p, named(id), sx, sz, side === 'n' || side === 's');
+      if (named(id)) hangSign(B, p, named(id), (rx0 + rx1) / 2, (rz0 + rz1) / 2, side === 'n' || side === 's');
     }
   }
 

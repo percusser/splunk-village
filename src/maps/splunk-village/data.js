@@ -10,7 +10,7 @@
 // A room: { box: [minX, minZ, maxX, maxZ], door, face, spots, desks, chairs, table }
 //   door  { side, at, width } for an enclosed room: side is the wall the door is in ('n' | 's' | 'e' | 'w'), at is
 //         the door's middle along that wall. null for an open area (no walls) and the lobby.
-//   face  for an open area, the side its hanging sign is on.
+//   face  for an open area, the side people come in from: its sign, over the middle of the area, faces that way.
 //   spots the places a pack can post a person at by name ({ room, spot }), see below.
 
 const mid = (box, side) => (side === 'n' || side === 's' ? (box[0] + box[2]) / 2 : (box[1] + box[3]) / 2);
@@ -18,7 +18,7 @@ const mid = (box, side) => (side === 'n' || side === 's' ? (box[0] + box[2]) / 2
 function room(box, side, at, width = 1.6, layout = {}) {
   return { box, door: { side, at, width }, ...furnished(layout) };
 }
-/** An open area of the open office: no walls, a hanging sign on its `face` side. */
+/** An open area of the open office: no walls, a hanging sign over its middle, turned to its `face` side. */
 function area(box, face, layout = {}) {
   return { box, door: null, face, ...furnished(layout) };
 }

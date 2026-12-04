@@ -21,10 +21,31 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
     title.innerHTML = `<div class="title-scrim"></div><div class="lockup" data-part="title"><h1 class="display">${esc(pack.title)}</h1>${why}<button class="go plain" type="button" data-part="press">Start</button></div>`
       + '<button class="sound-toggle" type="button" data-part="sound"></button>';
     root.append(title);
-    document.getElementById('boot')?.remove();   // the loading screen in index.html, now that Start is ready
+    enterScreen(title);
     const go = title.querySelector('.go');
     go.addEventListener('click', () => flow.start());
     if (engine.sound) engine.sound.mountToggle(title.querySelector('.sound-toggle'));
+  }
+
+  // The loading screen in index.html becomes the Enter screen once the title is ready. Browsers play no sound before a
+  // click, so this click starts the title music and the title screen is never silent (Tyler, 2026-12-04: "we need a
+  // screen before the title screen shows up"). It sits over the title card, with the name in the same place.
+  function enterScreen(title) {
+    const boot = document.getElementById('boot');
+    if (!boot || boot.dataset.ready) return;
+    boot.dataset.ready = '1';
+    boot.classList.remove('title');   // one title card on the page: the Enter screen is its own screen
+    title.hidden = true;              // the title waits under it, so nothing is shown twice
+    boot.querySelector('.boot-note')?.insertAdjacentHTML('afterend', '<button class="go plain" type="button" data-part="enter">Enter</button>');
+    boot.querySelector('.boot-note')?.remove();
+    root.append(boot);
+    const key = (e) => {
+      if (e.repeat || (e.code !== 'Enter' && e.code !== 'Space')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); enter();
+    };
+    function enter() { removeEventListener('keydown', key, true); boot.remove(); title.hidden = false; }
+    boot.addEventListener('click', enter);
+    addEventListener('keydown', key, true);
   }
 
   // ---------------------------------------------------------------- brief
@@ -32,24 +53,26 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
   // pack's but the goal line, which the engine writes from what really ends the run (and what the score counts): one
   // short line, with no heading and no talk of scores (docs/copy-standard.md, section 3).
   let brief = null;
+  // The goal: the pack's own line when it has one, else written from what really ends the run.
   function goalLine() {
+    if (pack.goal) return inline(pack.goal);
     const rooms = progress.roomIds?.length ?? 0;
-    if (rooms) {
-      const asks = Q.when === 'room' && Q.total;
-      // one lead in every room (the usual case) reads as one person; a room with more says "everyone"
-      const one = progress.roomIds.every((r) => progress.roomPeople(r).length <= 1);
-      // who to start with, so the first step is never a guess (Tyler, 2026-12-03: "I dont know that I should go talk
-      // to the receptionist in the lobby"): the next lead the floor ring marks
-      const first = engine.markers?.next, start = first?.post?.room ? ` Start with ${esc(labels.name(first.id))} in ${esc(labels.room(first.post.room))}.` : '';
-      return `Talk to ${one ? 'the person' : 'everyone'} with a speech bubble in each of the ${rooms} rooms${asks ? ', and answer the questions they ask' : ''}.${start}`;
-    }
+    if (rooms) return `Talk to someone in each of the ${rooms} rooms${Q.when === 'room' && Q.total ? ', and answer what they ask you' : ''}.`;
     const n = progress.total;
     return !n ? '' : progress.mode === 'checklist' ? `Finish the ${n} things on your list.` : `Find all ${n} people and things.`;
+  }
+  // The first move, on its own line beside Begin, so nobody has to dig for it (Tyler, 2026-12-03: "I dont know that I
+  // should go talk to the receptionist in the lobby"; 2026-12-04: "buried in useless text"). The pack's line, else the
+  // name of the first lead the floor ring marks.
+  function firstStep() {
+    if (pack.firstStep) return inline(pack.firstStep);
+    const first = engine.markers?.next;
+    return first?.post?.room ? `Start with ${esc(labels.name(first.id))}.` : '';
   }
   function showBrief() {
     brief?.remove();
     const objs = (flow.objectives?.list ?? []).filter((o) => o.move);
-    const goal = goalLine();
+    const goal = goalLine(), first = firstStep();
     brief = document.createElement('div');
     brief.className = 'ui scrim brief-scrim';
     brief.innerHTML = `<section class="reader brief" role="dialog" aria-label="Before you start" data-part="brief"><header><div><h1>Before you start</h1></div></header><div class="body">`
@@ -61,7 +84,7 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
       + `<ul class="keys">${keyRows().slice(0, 1).map(([k, t]) => `<li><span class="chips">${k}</span><span class="does">${t}</span></li>`).join('')}</ul></div>`
       + (objs.length ? `<div><h2>By the end, you can</h2><ul class="obj-intro" data-part="objectives">${objs.map((o) => `<li>${esc(o.move)}</li>`).join('')}</ul></div>` : '')
       + '</div>'
-      + '</div><footer class="act"><button class="close" type="button" data-part="howto-open">Getting around</button><button class="go plain" type="button">Begin</button></footer></section>';
+      + `</div><footer class="act">${first ? `<p class="first">${first}</p>` : ''}<button class="close" type="button" data-part="howto-open">Getting around</button><button class="go plain" type="button">Begin</button></footer></section>`;
     root.append(brief);
     brief.querySelector('.go').addEventListener('click', () => flow.begin());
     brief.querySelector('[data-part="howto-open"]').addEventListener('click', () => flow.openHelp());
