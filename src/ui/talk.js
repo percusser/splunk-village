@@ -27,7 +27,8 @@ export function createTalkUI({ engine, flow, labels, root = document.body }) {
   const head = (_p, by = st.id) => { const role = labels.person(by)?.role; return `<p class="name">${esc(labels.name(by))}${role ? ` <span class="role">${esc(role)}</span>` : ''}</p>`; };
   // the speaker plays a talking gesture when a teammate takes over
   const speak = (by) => { if (by === st.lastBy) return; st.lastBy = by; bus.emit('talk-speaker', { id: by, talk: st.id }); };
-  const foot = (of) => `<p class="foot"><span><kbd>Q</kbd>Leave</span>${of ? `<span class="of">${of}</span>` : ''}</p>`;
+  // Leave is a real button (Tyler, 2026-12-03: "its not a button it should be"); Q does the same
+  const foot = (of) => `<p class="foot"><button class="leave" type="button" data-leave><kbd>Q</kbd>Leave</button>${of ? `<span class="of">${of}</span>` : ''}</p>`;
   const button = (key, label, cls = '') => `<li><button class="choice ${cls}" type="button" data-k="${key}"><span class="key wide">${key === ' ' ? 'Space' : key}</span>${label}</button></li>`;
 
   function view() {
@@ -118,6 +119,7 @@ export function createTalkUI({ engine, flow, labels, root = document.body }) {
   bus.on('conversation-end', () => { el?.remove(); el = null; st = null; });
 
   root.addEventListener('click', (e) => {
+    if (e.target.closest?.('.dialogue [data-leave]') && st) { engine.conversation.end(); return; }
     const b = e.target.closest?.('.dialogue [data-k]'); if (!b || !st) return;
     const k = b.dataset.k; b.blur();
     if (k === ' ') st.primary?.(); else st.keys?.(+k);

@@ -3,7 +3,20 @@
 // talked to, with no marker. It is a shape (a bubble with three dots), not a color, so it reads in grayscale. It goes
 // when the lead's talk is heard and stays gone, and hides while they talk.
 // Leads are the pack's required people posted in a room.
+// The bubbles move (Tyler, 2026-12-03: "The speech bubble is too static... we need animated things with feedback"): each
+// bobs gently over the real top of the head (a fixed height put the bubble inside a tall head). One lead is the next to talk
+// to: the first lead in the pack (the receptionist) until they are done, then the nearest lead still to do. The next
+// one is bigger, bobs higher and sends rings out from the bubble, a shape, so it reads without color. The rings sit on
+// the bubble, not the floor: a desk hid a floor ring round the receptionist's feet.
 import * as THREE from 'three';
+import { LAYER_NO_INK } from './style.js';
+
+export const MARKER = {
+  overHead: 0.34,      // m from the head bone to the bubble's tail tip (clears the hair)
+  bob: 0.03, bobNext: 0.08, bobHz: 0.9,   // m up and down, and how often
+  big: 1.35,                              // the next lead's bubble, times the others'
+  ring: [0.17, 0.5], ringS: 1.5,          // m, a ring's start and end radius round the bubble; s per pulse
+};
 
 // The bubble's outline in a 100 x 100 box, y up, the tail's tip at (50, 6). Drawn the same way into the mesh and
 // into its picture, so the two always agree.
@@ -40,28 +53,62 @@ function bubbleMesh(size) {
 }
 let mat = null;
 
-export function createMarkers({ scene, bus, people, progress, pack }) {
+export function createMarkers({ scene, bus, people, progress, pack, player }) {
   const leads = (pack.people ?? []).filter((p) => p.required && p.post?.room).map((p) => people.get(p.id)).filter(Boolean);
   const make = leads.length ? bubbleMesh(0.4) : null;
   const marks = new Map();
-  for (const p of leads) {
+  leads.forEach((p, i) => {
     const m = make();
-    scene.add(m); marks.set(p.id, { m, p });
-  }
+    scene.add(m); marks.set(p.id, { m, p, phase: i * 1.7 });
+  });
+  // the next lead's rings: a white ring with a dark edge growing out from the bubble and fading, twice, a beat apart
+  const ringMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
+  const rings = [0, 0.5].map((lag) => {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), ringMat());
+    r.renderOrder = 2; r.layers.set(LAYER_NO_INK); r.visible = false; r.userData.lag = lag; scene.add(r);
+    return r;
+  });
   const done = (id) => progress.used.includes(id);
   const sync = () => { for (const [id, k] of marks) if (done(id)) { k.m.removeFromParent(); marks.delete(id); } };
   bus.on('progress', sync);
   sync();
+  let t = 0, next = null;
+  const v = new THREE.Vector3();
+  function pickNext() {
+    const first = leads[0];
+    if (first && marks.has(first.id)) return marks.get(first.id);
+    let best = null, bd = Infinity;
+    for (const k of marks.values()) { const d = Math.hypot(k.p.x - player.x, k.p.z - player.z); if (d < bd) { bd = d; best = k; } }
+    return best;
+  }
   return {
-    /** camera: the bubble always faces it */
-    update(camera) {
+    /** camera: the bubble always faces it; dt: s */
+    update(camera, dt = 0) {
+      t += dt;
       if (marks.size) sync();   // a saved run is put back without events
-      for (const { m, p } of marks.values()) {
+      next = pickNext();
+      for (const k of marks.values()) {
+        const { m, p } = k, head = p.bones?.head;
         m.visible = !p.convo;
-        m.position.set(p.x, p.headY + 0.14, p.z);
+        const top = head ? head.getWorldPosition(v).y : p.headY;
+        const amp = k === next ? MARKER.bobNext : MARKER.bob;
+        const bob = amp * (0.5 + 0.5 * Math.sin((t * MARKER.bobHz + k.phase) * Math.PI * 2));
+        m.position.set(p.x, top + MARKER.overHead + bob, p.z);
+        m.scale.setScalar(k === next ? MARKER.big : 1);
         m.quaternion.copy(camera.quaternion);
       }
+      for (const r of rings) {
+        r.visible = !!next && next.m.visible;
+        if (!r.visible) continue;
+        const u = ((t / MARKER.ringS) + r.userData.lag) % 1, rad = MARKER.ring[0] + (MARKER.ring[1] - MARKER.ring[0]) * (1 - (1 - u) ** 2);
+        // round the bubble's middle (0.4 m wide, its body 0.24 to 0.38 m over the tail tip, times MARKER.big)
+        r.position.copy(next.m.position).addScaledVector(v.set(0, 1, 0).applyQuaternion(camera.quaternion), 0.25 * MARKER.big);
+        r.quaternion.copy(camera.quaternion); r.scale.setScalar(rad * MARKER.big);
+        r.material.opacity = 0.9 * (1 - u) ** 1.5;
+      }
     },
+    /** the lead to talk to next, or null */
+    get next() { return next?.p ?? null; },
     /** the id of the lead whose bubble a ray hits first, and how far along the ray, or null (a click on the bubble) */
     pick(raycaster) {
       let best = null;

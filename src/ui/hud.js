@@ -62,6 +62,14 @@ export function createHudUI({ engine, flow, labels, root = document.body }) {
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast?.remove(); toast = null; }, 3600);
   }
   bus.on('flow', (e) => { if (e.state === 'end' || e.state === 'questions') { toast?.remove(); toast = null; } });
+  // the first step names who to talk to first (the lead the floor ring marks)
+  let greeted = false;
+  bus.on('flow', (e) => {
+    if (e.state !== 'play' || greeted) return;
+    greeted = true;
+    const lead = engine.markers?.next, room = lead?.post?.room;
+    if (lead && room && !progress.roomDone(room)) setTimeout(() => showToast(`<span class="tick say">${BUBBLE}</span><span>Talk to <b>${esc(labels.name(lead.id))}</b> in ${esc(labels.room(room))}</span>`), 600);
+  });
   const toastSpot = () => root.style.setProperty('--toast-x', readerOpen ? '25%' : '50%');
   for (const ev of ['read-open', 'notebook-open']) bus.on(ev, () => { readerOpen = true; toastSpot(); });
   for (const ev of ['read-close', 'notebook-close']) bus.on(ev, () => { readerOpen = false; toastSpot(); });

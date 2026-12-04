@@ -15,6 +15,7 @@ import { rod, cyl, conferenceTable, credenza, clubChair, barStool, domePendant, 
 import { make, put, potted, rug, panel } from '../splunk-office/zones/common.js';
 import { H } from './dress.js';
 import { CHAIR_OFF } from './data.js';
+import { SEAT_TOP } from '../splunk-office/props.js';
 
 const PI = Math.PI;
 const WALNUT = 0x9a6440, WALNUT_DARK = 0x6e4630, BRASS = 0xc9a23a, PAPER = 0xf7f5ef, MANILA = 0xe6c98a, CREAM = 0xf4f1ea;
@@ -48,7 +49,7 @@ function group(list) {
 }
 /** A procedural desk-kit model, modeled in meters (assets/procedural/). */
 const kit = {};
-async function prop(name) { kit[name] ??= await glb('assets/procedural/' + name + '.glb'); return kit[name](); }
+export async function prop(name) { kit[name] ??= await glb('assets/procedural/' + name + '.glb'); return kit[name](); }
 
 // ---------------------------------------------------------------- the places people work, drawn from the map data
 const DESK_TOP = 0.75;
@@ -66,31 +67,39 @@ function deskParts(p, panel) {
   if (panel) list.push([gbox(W - 0.02, 0.42, 0.04, 0, DESK_TOP, D / 2 + 0.02), p.teal], [gbox(W, 0.025, 0.05, 0, 1.17, D / 2 + 0.02), p.frame]);
   return group(list);
 }
-/** A desk of the map data ({ at, h, kind, panel }) with what is on it and its task chair, turned to the sitter.
- * kind: 'monitor' | 'laptop' | 'wood' (the walnut office desk) | 'stand' (a standing desk, no chair). */
+// Every desk a person sits at has a keyboard and a mouse where the typing clip puts the hands (the clip types, then
+// reaches right for the mouse: rig/mixamo_clip.py builds it for a keyboard 0.52 m from the chair). A laptop desk has
+// them too, with the laptop behind as the screen: with the laptop alone, the sitter typed on bare desk either side of
+// it for half the clip (Siobhan, Tyler 2026-12-03).
+// Desk-local +x is the sitter's LEFT (they face +z), so the mouse is at -x: at +0.3 it lay to the left of every
+// sitter while the right hand reached out to bare desk on the right.
+const KEYS_Z = -0.17, MOUSE_X = -0.3, LAPTOP_Z = 0.07;
+/** A desk of the map data ({ at, h, kind, panel, drop, seat }) with what is on it and its task chair, turned to the sitter.
+ * kind: 'monitor' | 'laptop' | 'wood' (the walnut office desk) | 'stand' (a standing desk, no chair).
+ * drop: the desk and what is on it sit this many m lower; seat: the chair's cushion top at this height (m). */
 export async function desk(ctx, d) {
-  const { B, p } = ctx, [x, z] = d.at, h = d.h, s = Math.sin(h), c = Math.cos(h);
+  const { B, p } = ctx, [x, z] = d.at, h = d.h, s = Math.sin(h), c = Math.cos(h), drop = d.drop ?? 0;
   const at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];           // desk-local to the floor
-  const set = async (o, lx, lz, y = DESK_TOP, turn = PI) => { const [wx, wz] = at(lx, lz); o.position.set(wx, y, wz); o.rotation.y = h + turn; ctx.g.add(o); return o; };
+  const set = async (o, lx, lz, y = DESK_TOP - drop, turn = PI) => { const [wx, wz] = at(lx, lz); o.position.set(wx, y, wz); o.rotation.y = h + turn; ctx.g.add(o); return o; };
   if (d.kind === 'stand') { put(ctx, await make('standDesk'), x, z, h + PI, { collide: 0.03 }); return; }   // its monitor and keyboard are part of the model; no chair
   if (d.kind === 'wood') {
     B.parts(woodDesk(), x, z, h, { collide: 0.03 });
     const [lx, lz] = at(0.55, 0.12); B.parts(deskLamp(0.76), lx, lz, h);
-    const [px, pz] = at(-0.42, 0.02); B.parts(contracts(0.76), px, pz, h, { shadow: false });
-    await set(await make('laptop'), 0, -0.1, 0.76);
+    const [px, pz] = at(-0.54, 0.14); B.parts(contracts(0.76), px, pz, h, { shadow: false });
+    await set(await make('laptop'), 0, LAPTOP_Z, 0.76);
+    await set(await make('keyboard'), 0, KEYS_Z, 0.76);
+    await set(await prop('desk_mouse'), MOUSE_X, KEYS_Z, 0.76);
     await set(await prop('pen_set'), 0.3, 0.2, 0.76, 0);
     await set(await prop('journal'), 0.42, -0.18, 0.76, 0.3);
   } else {
-    B.parts(deskParts(p, d.panel), x, z, h, { collide: 0.03 });
-    if (d.kind === 'laptop') await set(await make('laptop'), 0, -0.1);
-    else {
-      await set(await make('monitor'), 0, 0.17);
-      await set(await make('keyboard'), 0, -0.17);
-      await set(await prop('desk_mouse'), 0.3, -0.17);
-    }
+    B.parts(deskParts(p, d.panel), x, z, h, { y: -drop, collide: 0.03 });
+    await set(await make(d.kind === 'laptop' ? 'laptop' : 'monitor'), 0, d.kind === 'laptop' ? LAPTOP_Z : 0.17);
+    await set(await make('keyboard'), 0, KEYS_Z);
+    await set(await prop('desk_mouse'), MOUSE_X, KEYS_Z);
   }
   const [cx, cz] = at(0, -CHAIR_OFF);
-  put(ctx, await make('chair'), cx, cz, h + PI, { collide: 0.02 });
+  const chair = put(ctx, await make('chair'), cx, cz, h + PI, { collide: 0.02 });
+  if (d.seat) chair.scale.y = d.seat / SEAT_TOP;
 }
 /** Everything of a room's map data people sit at: its desks and its loose chairs (the table is the room's own). */
 export async function workplaces(ctx, r) {
@@ -358,6 +367,7 @@ async function marketing(ctx, r) {
   const top = new THREE.Box3().setFromObject(shelf).max.y;
   const plush = await make('buttercup'); plush.scale.multiplyScalar(0.5);
   plush.position.set(x1 - IN - 0.25, top, z1 - 0.95); plush.rotation.y = -PI / 2 - 0.4; ctx.g.add(plush);
+  shelf.userData.interact = { id: 'swag-shelf', kind: 'object' };
   await potted(ctx, 'fiddle', x0 + 0.55, z0 + 0.6, { h: 1.7 });
 }
 

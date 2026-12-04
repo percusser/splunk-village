@@ -46,6 +46,14 @@
 .dialogue .line { font-size: var(--s-line); font-weight: 500; line-height: 1.45; margin: 0; max-width: 40ch; text-wrap: pretty; }
 .dialogue .foot { margin-top: auto; padding-top: 0.9rem; font-size: var(--s-hint); color: var(--text-3); }
 .dialogue .foot kbd { font: inherit; font-weight: 600; color: var(--text-2); margin-right: 0.4rem; }
+.dialogue .leave {
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.35rem 0.4rem;
+  font: 600 var(--s-hint)/1 var(--body); color: var(--text-2); background: var(--raised);
+  border: 1px solid var(--line-weak); border-radius: 999px; cursor: pointer;
+}
+.dialogue .leave kbd { padding: 0.25rem 0.45rem; border-radius: 999px; background: var(--page); margin: 0; }
+.dialogue .leave:hover { color: var(--text); border-color: var(--text-3); }
+.dialogue .leave:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .choice {
   display: flex; align-items: center; gap: 0.8rem;
@@ -165,6 +173,14 @@
 .reader.notebook .rooms .off { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; border: 1px dashed var(--line-weak); color: var(--text-3); }
 .reader.notebook .rooms .off b { font-weight: 600; color: var(--text-2); }
 .reader.notebook .rooms .off span { font-size: var(--s-hint); }
+.reader.notebook .tabs { display: flex; gap: 1.25rem; margin-bottom: 0.9rem; border-bottom: 1px solid var(--line-weak); }
+.reader.notebook .tabs button { all: unset; cursor: pointer; padding: 0.35rem 0 0.5rem; color: var(--text-3); font-weight: 600; position: relative; }
+.reader.notebook .tabs button:hover { color: var(--text); }
+.reader.notebook .tabs button[aria-selected="true"] { color: var(--text); }
+.reader.notebook .tabs button[aria-selected="true"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 2px; background: var(--gradient); }
+.reader.notebook .tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.reader.notebook [data-pane="1"] .rooms a { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+.reader.notebook [data-pane="1"] .rooms a span { font-size: var(--s-hint); }
 .reader.notebook footer.act { gap: 1rem; }
 .reader.notebook footer.act .go:disabled { opacity: 0.6; cursor: progress; }
 .reader.notebook footer.act span, .sum .pdf p, .sum .note { text-wrap: pretty; }   /* no word left alone on the last line */
@@ -289,11 +305,13 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
 .reader.menu .body { padding-bottom: 1.6rem; }
 .reader.menu .choices { gap: 0.55rem; }
 .reader.menu .choice { font-weight: 600; color: var(--text); }
-.reader.help .keys { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
-.reader.help .keys li { display: grid; grid-template-columns: 9.6rem 1fr; gap: 1rem; align-items: center; line-height: 1.45; }
-.reader.help .chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
-.reader.help .chips kbd.k { min-width: 1.9rem; text-align: center; }
-.reader.help .does { color: var(--text); }
+.reader.help .keys, .reader.brief .keys { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+.reader.help .keys li, .reader.brief .keys li { display: grid; grid-template-columns: 9.6rem 1fr; gap: 1rem; align-items: center; line-height: 1.45; }
+.reader.brief .keys { margin-top: 0.9rem; }
+.reader.brief .keys li { grid-template-columns: auto 1fr; gap: 0.75rem; }
+.reader.help .chips, .reader.brief .chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.reader.help .chips kbd.k, .reader.brief .chips kbd.k { min-width: 1.9rem; text-align: center; }
+.reader.help .does, .reader.brief .does { color: var(--text); }
 .reader.help .note { margin: 1rem 0 0; padding-top: 0.9rem; border-top: 1px solid var(--line-weak); font-size: var(--s-hint); line-height: 1.5; color: var(--text-2); }
 .reader.help footer.act { justify-content: flex-end; padding-block: 1rem; }
 
@@ -616,3 +634,12 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
   .map-screen.real .map-side { padding: 1.2rem 1.4rem; }
   .map-screen.real .map-close { top: 1.2rem; right: 1.4rem; margin: 0; }
 }
+
+/* sound on and off on the title (the menu has it too): a pill in the top right corner, its state in words */
+.title .sound-toggle {
+  position: absolute; top: 1rem; right: 1rem; z-index: 2; padding: 0.5rem 0.9rem;
+  font: 600 var(--s-hint)/1 var(--body); color: var(--text-2); background: var(--raised);
+  border: 1px solid var(--line-weak); border-radius: 999px; cursor: pointer;
+}
+.title .sound-toggle:hover { color: var(--text); border-color: var(--text-3); }
+.title .sound-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }

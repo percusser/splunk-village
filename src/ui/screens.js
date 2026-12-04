@@ -18,11 +18,13 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
     const why = (pack.why ?? []).map((l, i) => `<p${i === 0 ? ' class="why"' : ''}>${inline(l)}</p>`).join('');
     title = document.createElement('div');
     title.className = 'ui title';
-    title.innerHTML = `<div class="title-scrim"></div><div class="lockup" data-part="title"><h1 class="display">${esc(pack.title)}</h1>${why}<button class="go plain" type="button" data-part="press">Start</button></div>`;
+    title.innerHTML = `<div class="title-scrim"></div><div class="lockup" data-part="title"><h1 class="display">${esc(pack.title)}</h1>${why}<button class="go plain" type="button" data-part="press">Start</button></div>`
+      + '<button class="sound-toggle" type="button" data-part="sound"></button>';
     root.append(title);
     document.getElementById('boot')?.remove();   // the loading screen in index.html, now that Start is ready
     const go = title.querySelector('.go');
     go.addEventListener('click', () => flow.start());
+    if (engine.sound) engine.sound.mountToggle(title.querySelector('.sound-toggle'));
   }
 
   // ---------------------------------------------------------------- brief
@@ -36,7 +38,10 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
       const asks = Q.when === 'room' && Q.total;
       // one lead in every room (the usual case) reads as one person; a room with more says "everyone"
       const one = progress.roomIds.every((r) => progress.roomPeople(r).length <= 1);
-      return `Talk to ${one ? 'the person' : 'everyone'} with a speech bubble in each of the ${rooms} rooms${asks ? ', and answer the questions they ask' : ''}.`;
+      // who to start with, so the first step is never a guess (Tyler, 2026-12-03: "I dont know that I should go talk
+      // to the receptionist in the lobby"): the next lead the floor ring marks
+      const first = engine.markers?.next, start = first?.post?.room ? ` Start with ${esc(labels.name(first.id))} in ${esc(labels.room(first.post.room))}.` : '';
+      return `Talk to ${one ? 'the person' : 'everyone'} with a speech bubble in each of the ${rooms} rooms${asks ? ', and answer the questions they ask' : ''}.${start}`;
     }
     const n = progress.total;
     return !n ? '' : progress.mode === 'checklist' ? `Finish the ${n} things on your list.` : `Find all ${n} people and things.`;
@@ -50,8 +55,11 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
     brief.innerHTML = `<section class="reader brief" role="dialog" aria-label="Before you start" data-part="brief"><header><div><h1>Before you start</h1></div></header><div class="body">`
       // the two parts sit side by side on a short, wide screen (a phone on its side), so the whole brief shows at once
       + '<div class="cols">'
-      + (pack.intro || goal ? `<div>${pack.intro ? `<p class="situation">${inline(pack.intro)}</p>` : ''}${goal ? `<p class="goal">${goal}</p>` : ''}</div>` : '')
-      + (objs.length ? `<div><h2>What you will practice</h2><ul class="obj-intro" data-part="objectives">${objs.map((o) => `<li>${esc(o.move)}</li>`).join('')}</ul></div>` : '')
+      // how to move sits in the brief too, so nobody starts without it (Tyler, 2026-12-03: "we need the getting
+      // around information in the Before you start modal"); the main way only, and the Getting around button opens the rest
+      + `<div>${pack.intro ? `<p class="situation">${inline(pack.intro)}</p>` : ''}${goal ? `<p class="goal">${goal}</p>` : ''}`
+      + `<ul class="keys">${keyRows().slice(0, 1).map(([k, t]) => `<li><span class="chips">${k}</span><span class="does">${t}</span></li>`).join('')}</ul></div>`
+      + (objs.length ? `<div><h2>By the end, you can</h2><ul class="obj-intro" data-part="objectives">${objs.map((o) => `<li>${esc(o.move)}</li>`).join('')}</ul></div>` : '')
       + '</div>'
       + '</div><footer class="act"><button class="close" type="button" data-part="howto-open">Getting around</button><button class="go plain" type="button">Begin</button></footer></section>';
     root.append(brief);
@@ -91,9 +99,11 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
       const state = `<span class="tag">${look ? CHECK : DASH}${look ? 'On' : 'Off'}</span>`;
       // a touch screen with no mouse (a phone) has no mouse to look with: the setting is left out
       const noMouse = matchMedia('(hover: none) and (pointer: coarse)').matches;
+      const on = !engine.sound?.muted;
+      const sound = `<span class="tag">${on ? CHECK : DASH}${on ? 'On' : 'Off'}</span>`;
       modal.innerHTML = `<section class="reader menu" role="dialog" aria-label="Menu"><header><div><h1>Menu</h1></div><button class="close" type="button" data-a="resume"><kbd>Q</kbd>Close</button></header><div class="body"><ul class="choices">`
-        + [['resume', 'Resume'], ...(mp ? [['map', 'Map']] : []), ['help', 'Getting around'], ...(nb ? [['notebook', 'Notebook']] : []), ...(noMouse ? [] : [['mouse', 'Mouse look', state]]), ['restart', 'Restart']]
-          .map(([a, t, tag], i) => `<li><button class="choice" type="button" data-a="${a}"${a === 'mouse' ? ` role="switch" aria-checked="${look}"` : ''}><span class="key">${i + 1}</span><span class="txt">${t}</span>${tag ?? ''}</button></li>`).join('')
+        + [['resume', 'Resume'], ...(mp ? [['map', 'Map']] : []), ['help', 'Getting around'], ...(nb ? [['notebook', 'Notebook']] : []), ...(noMouse ? [] : [['mouse', 'Mouse look', state]]), ...(engine.sound ? [['sound', 'Sound', sound]] : []), ['restart', 'Restart']]
+          .map(([a, t, tag], i) => `<li><button class="choice" type="button" data-a="${a}"${a === 'mouse' ? ` role="switch" aria-checked="${look}"` : a === 'sound' ? ` role="switch" aria-checked="${on}" data-part="sound"` : ''}><span class="key">${i + 1}</span><span class="txt">${t}</span>${tag ?? ''}</button></li>`).join('')
         + '</ul></div></section>';
     } else {
       modal.innerHTML = `<section class="reader help" role="dialog" aria-label="Getting around" data-part="howto"><header><div><h1>Getting around</h1></div><button class="close" type="button" data-a="back"><kbd>Q</kbd>Close</button></header><div class="body"><ul class="keys">`
@@ -112,6 +122,7 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
     else if (a === 'notebook') { flow.resume(); reading.openNotebook(); }
     else if (a === 'map') flow.openMap();
     else if (a === 'restart') flow.restart();
+    else if (a === 'sound' && engine.sound) { engine.sound.setMuted(!engine.sound.muted); showModal('menu'); }
     else if (a === 'mouse' && engine.settings) { engine.settings.mouseLook = !engine.settings.mouseLook; showModal('menu'); }
   }
   addEventListener('keydown', (e) => {

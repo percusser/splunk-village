@@ -14,6 +14,7 @@ import { createHudUI } from './ui/hud.js';
 import { createTalkUI } from './ui/talk.js';
 import { createMapUI } from './ui/map.js';
 import { createScreens } from './ui/screens.js';
+import { createSound } from './sound.js';
 
 const q = new URLSearchParams(location.search);
 // the pack: injected as window.__ENGINE_CONTENT__ after the build, else the default in content.js
@@ -88,6 +89,7 @@ const labels = createLabels(pack);
 const flow = createFlow({ engine, pack, lms, labels });
 engine.flow = flow;
 engine.shots = shots;
+engine.sound = createSound({ bus: engine.bus });
 createHudUI({ engine, flow, labels });
 createTalkUI({ engine, flow, labels });
 createScreens({ engine, flow, labels, shots, camera, map });
@@ -134,7 +136,8 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
-// a drag still turns the view (no one needs it: the camera follows on its own); the follow waits a moment after one
+// a drag turns the view and the player with it, so W then walks where the camera looks (Tyler, 2026-12-03: "dragging
+// with the mouse should also turn the player"); while walking a clicked route the player keeps to the route
 let drag = null, heldView = 0;
 dom.addEventListener('pointerdown', (e) => {
   if (settings.mouseLook) { if (!document.pointerLockElement) { lockPointer(); e.stopImmediatePropagation(); } return; }
@@ -151,6 +154,7 @@ dom.addEventListener('pointermove', (e) => {
   if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 1) return;
   cam.yaw -= (e.clientX - drag.x) * 0.005;
   cam.pitch = THREE.MathUtils.clamp(cam.pitch - (e.clientY - drag.y) * 0.004, -0.6, 0.35);
+  if (!route) player.heading = cam.yaw + Math.PI;
   drag = { x: e.clientX, y: e.clientY }; heldView = 1.5;
 });
 dom.addEventListener('pointerup', () => (drag = null));
@@ -178,6 +182,21 @@ marker.children[0].renderOrder = 2; marker.children[0].layers.set(LAYER_NO_INK);
 const markerFade = (o) => { marker.material.opacity = marker.children[0].material.opacity = o; return o; };
 marker.position.y = 0.03; marker.visible = false; marker.renderOrder = 2; marker.layers.set(LAYER_NO_INK);
 scene.add(marker);
+// every click answers on the floor (Tyler, 2026-12-03: "there is no feedback on screen when I click on something"):
+// the marker pops in, and a ring spreads out from the spot and fades; a click on a person or a thing rings at its foot
+const ripple = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.19, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
+ripple.renderOrder = 3; ripple.layers.set(LAYER_NO_INK); ripple.visible = false; scene.add(ripple);
+const CLICK = { pop: 0.22, ring: 0.55, grow: 2.6 };   // s the marker takes to pop in; s the ring lasts; how far it spreads (x)
+let clickT = 99;
+function clicked(x, z) { clickT = 0; ripple.position.set(x, 0.035, z); ripple.visible = true; }
+function animateClick(dt) {
+  clickT += dt;
+  const pop = Math.min(1, clickT / CLICK.pop), u = Math.min(1, clickT / CLICK.ring);
+  marker.scale.setScalar(0.55 + 0.45 * (1 - (1 - pop) ** 3) + 0.12 * Math.sin(Math.PI * pop));
+  ripple.scale.setScalar(1 + (CLICK.grow - 1) * (1 - (1 - u) ** 2));
+  ripple.material.opacity = 0.9 * (1 - u);
+  if (u >= 1) ripple.visible = false;
+}
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), floorRay = new THREE.Raycaster(), hitP = new THREE.Vector3();
 floorRay.layers.enableAll();
 engine.interact.onClick = (ndc, far) => {
@@ -213,6 +232,7 @@ engine.interact.onClick = (ndc, far) => {
   const end = pts[pts.length - 1];
   marker.position.set(far ? gx : end.x, 0.03, far ? gz : end.z);
   marker.visible = !far; markerFade(1);
+  clicked(far ? gx : end.x, far ? gz : end.z);
 };
 window.__nav = nav; window.__walkTo = (x, z) => { const pts = nav.path(player.x, player.z, x, z); route = pts && { pts, i: 0, target: null, stuck: 0 }; return pts; };
 
@@ -229,6 +249,7 @@ const easeYaw = (target, k) => { let d = target - cam.yaw; d = Math.atan2(Math.s
 
 function move(dt) {
   heldView = Math.max(0, heldView - dt);
+  animateClick(dt);
   marker.visible && !route && markerFade(marker.material.opacity - dt * 3) <= 0 && (marker.visible = false);
   if (engine.locked) { route = null; return 0; }
   const k = (a, b) => keys.has(a) || keys.has(b);

@@ -19,6 +19,8 @@ export async function createEngine({ scene, camera, dom, player, cam, playerMode
   const progress = createProgress({ bus, pack });
   const rooms = createRooms({ bus, map, player });
   reading.blocked = () => conversation.locked || engine.held;
+  // a map object the pack gives no words to is scenery: no highlight, no prompt, no click
+  scene.traverse((o) => { const t = o.userData.interact; if (t && !t.person && !reading.has(t.id)) delete o.userData.interact; });
   const interact = createInteract({ scene, camera, dom, bus, player, isLocked: () => engine.locked });
   interact.onActivate = (t) => {
     if (t.person) conversation.start(t.person);
@@ -35,7 +37,7 @@ export async function createEngine({ scene, camera, dom, player, cam, playerMode
     }
   });
 
-  const markers = createMarkers({ scene, bus, people, progress, pack });
+  const markers = createMarkers({ scene, bus, people, progress, pack, player });
   interact.markerPick = (ray) => markers.pick(ray);   // a click on a lead's bubble is a click on the lead
 
   const debug = new URLSearchParams(location.search).get('debug') === '1' ? debugReadout(bus) : null;
@@ -50,7 +52,7 @@ export async function createEngine({ scene, camera, dom, player, cam, playerMode
     endConversation: () => conversation.end(),
     update(dt) {
       people.update(dt, camera);
-      markers.update(camera);
+      markers.update(camera, dt);
       interact.update(dt);
       conversation.update(dt);
       reading.update(dt);

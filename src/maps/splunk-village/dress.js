@@ -9,7 +9,7 @@ import { Batch, world, addCollider, canvasTex } from '../../kit.js';
 import { wall, windowWall } from '../splunk-office/shell.js';
 import { linearLight, domePendant, barStool, rod, roundTable, clubChair, diningTable, shellChair, floorLamp, graphicTexture } from '../splunk-office/furniture.js';
 import { make, put, potted, rug, panel } from '../splunk-office/zones/common.js';
-import { dressRooms, workplaces } from './dress-rooms.js';
+import { dressRooms, workplaces, prop } from './dress-rooms.js';
 import { buildOutside } from './outside.js';
 
 export const H = 3.6;          // m, ceiling height everywhere but the lobby
@@ -121,14 +121,16 @@ async function dressLobby(ctx, data) {
   // the player, and the greeter's spot in it stays free
   addCollider(dx - L / 2 - 0.08, dx + L / 2 + 0.08, dz - D / 2, dz + D / 2 + 0.05);
   for (const ex of [dx - L / 2 - 0.08, dx + L / 2 - 0.08]) addCollider(ex, ex + 0.16, FEATURE.z, dz - D / 2);
-  // the greeter's place: a task chair (map data), a keyboard in front of it and a monitor either side, turned in to
-  // the chair, so the visitor sees the greeter's face between them
+  // the greeter's place: a task chair (map data), a keyboard in front of it with a mouse to the greeter's right (the
+  // typing clip reaches for it), and a monitor either side, turned in to the chair, so the visitor sees the
+  // greeter's face between them
   await workplaces(ctx, data.rooms.lobby);
   const [gx, gz] = data.rooms.lobby.chairs[0];
   for (const sx of [-1, 1]) {
     const mon = await make('monitor'); mon.position.set(gx + sx * 0.62, 0.75, dz + 0.0); mon.rotation.y = Math.PI - sx * 0.4; ctx.g.add(mon);
   }
   const kb = await make('keyboard'); kb.position.set(gx, 0.75, gz + 0.52); kb.rotation.y = Math.PI; ctx.g.add(kb);
+  const mouse = await prop('desk_mouse'); mouse.position.set(gx - 0.3, 0.75, gz + 0.52); mouse.rotation.y = Math.PI; ctx.g.add(mouse);
   for (const sx of [-1.1, 0, 1.1]) B.parts(domePendant(p, p.frame, HL, 4.15, 0.26), dx + sx, dz - 0.15, 0, { shadow: false });
 
   // ---- Buttercup: life-size on a low plinth, off to the side so the way from the doors to the desk is open,
@@ -136,10 +138,12 @@ async function dressLobby(ctx, data) {
   const [sx, sz] = data.floor.statue;
   const ped = await make('pedestal'); ped.scale.set(1.1, 0.45, 1.1); put(ctx, ped, sx, sz, 0, { collide: 0.05 });
   const bc = await make('buttercup'); bc.scale.setScalar(2.7); put(ctx, bc, sx, sz, 0.35, { y: 0.45, collide: false });
+  bc.userData.interact = { id: 'buttercup', kind: 'object' };
 
   // ---- entrance: a dark mat inside the doors, the welcome kiosk beside them
   rug(ctx, 0x3a3f4a, (d0 + d1) / 2, lz1 - 0.85, d1 - d0 + 0.8, 1.4);
-  put(ctx, await make('kiosk'), 2.6, lz1 - 1.3, -0.5, { collide: 0.04 });
+  const kiosk = put(ctx, await make('kiosk'), 2.6, lz1 - 1.3, -0.5, { collide: 0.04 });
+  kiosk.userData.interact = { id: 'welcome-kiosk', kind: 'object' };
 
   // ---- a seating group on the east side: teal rug, coral sofa facing the windows, club chairs, round oak table
   const GX = 4.0, GZ = 8.9;

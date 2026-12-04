@@ -203,11 +203,24 @@ export function createReaderUI({ engine, root = document.body }) {
           ? `<li><a href="#" data-read="room:${esc(id)}"><b>${esc(r.name ?? id)}</b><i>Read</i></a></li>`
           : `<li class="off"><b>${esc(r.name ?? id)}</b><span>Not checked off</span></li>`)).join('')}</ul></section>`;
     }
-    if (nb.size) html += areas.map((a) => `<section><div class="area"><h2>${esc(a.name)}</h2><span class="count">${a.found} of ${a.total} found</span></div>`
+    if (nb.size && summaries.length) {
+      // a map pack: the rooms fill the panel, so what the learner has read gets its own tab, as tiles like the rooms
+      const found = areas.flatMap((a) => a.entries);
+      html = `<div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="0">Rooms</button>`
+        + `<button type="button" role="tab" aria-selected="false" data-tab="1">Things you read</button></div>`
+        + html.replace('<section>', '<section data-pane="0">').replace('<h2>Rooms</h2>', '')
+        + `<section data-pane="1" hidden><ul class="rooms">${found.map((e) => `<li><a href="#" data-read="${esc(e.id)}"><b>${inline(e.title)}</b><span>${inline(e.where ?? '')}</span></a></li>`).join('')}</ul></section>`;
+    } else if (nb.size) html += areas.map((a) => `<section><div class="area"><h2>${esc(a.name)}</h2><span class="count">${a.found} of ${a.total} found</span></div>`
       + `<div class="bar" role="img" aria-label="${a.found} of ${a.total} found"><span style="--done:${(100 * a.found) / Math.max(1, a.total)}%"></span></div>`
       + `<ul class="links">${a.entries.map((e) => `<li><a href="#" data-read="${esc(e.id)}"><b>${inline(e.title)}</b><span>${inline(e.where ?? '')}</span><i>Read</i></a></li>`).join('')}</ul></section>`).join('');
     else if (!summaries.length) html = '<p>Nothing here yet. Walk up to something with words on it and press <strong>E</strong> to read it.</p>';
     body.innerHTML = html;
+    // the panel keeps the Rooms tab's height, so it doesn't jump when the learner switches tabs
+    if (body.querySelector('[data-tab]')) body.style.minHeight = `${body.offsetHeight}px`;
+    body.querySelectorAll('[data-tab]').forEach((t) => t.addEventListener('click', () => {
+      body.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
+      body.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t.dataset.tab; });
+    }));
     if (pack.takeaway && summaries.length) {
       const f = document.createElement('footer');
       f.className = 'act';

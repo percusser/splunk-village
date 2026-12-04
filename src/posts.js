@@ -16,7 +16,7 @@ export function resolvePost(post, map) {
   const home = post.room !== undefined ? map?.rooms?.[post.room] : map?.places?.[post.place];
   const spot = home?.spots?.[post.spot];
   if (!spot) return null;
-  if (spot.chair) return { type: 'seat', near: spot.at, ...post };
+  if (spot.chair) return { type: 'seat', near: spot.at, ...(spot.y ? { y: spot.y } : {}), ...post };
   if (spot.sit) return { type: 'seat', at: spot.at, yaw: spot.yaw, y: spot.y, hands: 'lap', ...post };
   return { type: 'stand', at: spot.at, yaw: spot.yaw, ...post };
 }

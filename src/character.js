@@ -35,7 +35,7 @@ export async function loadCharacter(p) {
   const { measureStride } = await import('./people.js');
   const stride = measureStride(gltf);
   const model = gltf.scene;
-  toonify(model, {}, 'skin');
+  toonify(model, {}, 'skin', { side: THREE.DoubleSide });   // two-sided, like every person (people.js)
   markCharacter(model);
   model.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
 

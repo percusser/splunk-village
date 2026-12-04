@@ -28,9 +28,12 @@ function area(box, face, layout = {}) {
 // a meeting, or sit in a lounge talking. The furniture people use is set here and nowhere else, so the 3D dressing
 // (dress.js, dress-rooms.js) and a pack's posts read the same numbers.
 //   desks  [{ at: [x, z], h, kind, panel }]  a desk and its task chair. h is the heading of the person who sits
-//          there (0 faces +z, PI faces -z, PI/2 faces +x). kind: 'monitor' (monitor and keyboard), 'laptop' (an open
-//          laptop: nothing tall between the sitter and a visitor), 'wood' (Sales Legal's desk). panel: a privacy
-//          screen along the desk's far edge (one desk of each facing pair carries it).
+//          there (0 faces +z, PI faces -z, PI/2 faces +x). kind: 'monitor' (monitor, keyboard and mouse), 'laptop' (an open
+//          laptop for the screen, with a keyboard and mouse: nothing tall between the sitter and a visitor), 'wood'
+//          (Sales Legal's desk, the same things on a top 1 cm higher, so its sitter is raised 1 cm). panel: a privacy
+//          screen along the desk's far edge (one desk of each facing pair carries it). drop, seat: a lower desk (m) and
+//          chair cushion top (m), fitted to a sitter whose typing clip comes straight from Mixamo (Strategists: Mixamo's
+//          Typing puts the seat at 0.37 m and the fingertips at 0.67 m; the standard desk is 0.75 m with a 0.505 m seat).
 //   chairs [[x, z, h]]   a loose task chair (round a meeting table, behind the front desk), h as for a desk
 //   table  { at, w, d }  a room's meeting table
 //   spots  named places for people, three kinds (src/posts.js turns a pack's { room, spot } into the post):
@@ -41,7 +44,7 @@ function area(box, face, layout = {}) {
 export const CHAIR_OFF = 0.69;
 export const chairOf = (d) => [+(d.at[0] - Math.sin(d.h) * CHAIR_OFF).toFixed(3), +(d.at[1] - Math.cos(d.h) * CHAIR_OFF).toFixed(3)];
 /** The spot of the person who sits at desk d. */
-const seatAt = (d) => ({ at: chairOf(d), chair: true });
+const seatAt = (d) => ({ at: chairOf(d), chair: true, ...(d.kind === 'wood' ? { y: 0.01 } : {}) });
 /** Two rows of n desks facing each other across a privacy screen at (cx, cz). axis 'x': the rows run along x (the
  * sitters face south and north); 'z': along z (they face east and west). */
 function pod(cx, cz, axis, n, kind = 'monitor') {
@@ -108,7 +111,7 @@ const rooms = {
   // Renewals, the calendar wall: two desks facing each other
   renewals: area([-7.0, -4.4, -1.6, -0.4], 'e', { desks: RN, spots: { lead: seatAt(RN[0]), mate: seatAt(RN[1]) } }),
   // Strategists, the workshop: one desk in front of the glass board, facing the open side
-  strategists: area([-7.0, 0.6, -1.6, 4.0], 'e', (() => { const d = one(-5.6, 2.3, PI / 2, 'laptop'); return { desks: [d], spots: { lead: seatAt(d) } }; })()),
+  strategists: area([-7.0, 0.6, -1.6, 4.0], 'e', (() => { const d = { ...one(-5.6, 2.3, PI / 2, 'laptop'), drop: 0.10, seat: 0.371 }; return { desks: [d], spots: { lead: seatAt(d) } }; })()),
   // Customer Success: four desks to the north, the training screen, and the lounge corner to the south where two
   // people sit talking (the sofa faces west, the armchair north)
   'customer-success': area([1.0, -4.4, 8.0, 3.8], 'w', {
@@ -171,6 +174,7 @@ export default {
     // the map screen: the building from straight above, north (the back wall) at the top, the front doors at the bottom
     map: { pos: [0, 50, 0], look: [0, 0, 0], up: [0, 0, -1], fov: 30, fill: 0.92, box: [FLOOR[0], 0, FLOOR[1], FLOOR[2], 0, FLOOR[3]] },
   },
-  interactIds: [],
-  castModels: ["ansel","hifi-dude-rigged","beatrix","carlos","deshawn","greta","henrietta","hiroshi","jonas","keiko","kofi","marisol","nneka","noor","odette","pilar","soojin","sunniva","tobias","tomasz","wendell","tariq","freya","obinna","thiago","vikram","lihua","zainab"],
+  // objects a scenario can give words to (pack readables). One with no words in the pack stays scenery.
+  interactIds: ['buttercup', 'welcome-kiosk', 'swag-shelf'],
+  castModels: ["ansel","hifi-dude-rigged","beatrix","carlos","deshawn","greta","henrietta","hiroshi","jonas","keiko","kofi","marisol","nneka","noor","odette","pilar","soojin","sunniva","tobias","tomasz","wendell","tariq","freya","obinna","thiago","vikram","lihua","zainab","freya-mixamo"],
 };

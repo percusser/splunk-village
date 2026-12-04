@@ -128,9 +128,10 @@ export function flat(color) {
 
 /**
  * Convert any loaded object (GLB) to the toon system. `recolor` maps a source
- * material name (or '*') to a palette color; textured materials keep their map.
+ * material name (or '*') to a palette color; textured materials keep their map. `side` overrides the side the file
+ * gives each material (people: see people.js).
  */
-export function toonify(root, recolor = {}, ramp = 'room') {
+export function toonify(root, recolor = {}, ramp = 'room', { side } = {}) {
   root.traverse((o) => {
     if (!o.isMesh) return;
     const conv = (src) => {
@@ -138,9 +139,10 @@ export function toonify(root, recolor = {}, ramp = 'room') {
       const color = recolor[name] ?? recolor['*'];
       // a see-through textured material is a decal (a logo, a slogan): keep it a cut-out
       const decal = src.map && (src.transparent || src.alphaTest > 0);
-      if (decal) { o.userData.decal = true; return toon({ color: color ?? 0xffffff, map: src.map, side: src.side, ramp, alphaTest: 0.5 }); }
-      if (src.map) return toon({ color: color ?? 0xffffff, map: src.map, side: src.side, ramp });
-      return toon({ color: color ?? (src.color ? '#' + src.color.getHexString() : 0xffffff), side: src.side, ramp });
+      const sd = side ?? src.side;
+      if (decal) { o.userData.decal = true; return toon({ color: color ?? 0xffffff, map: src.map, side: sd, ramp, alphaTest: 0.5 }); }
+      if (src.map) return toon({ color: color ?? 0xffffff, map: src.map, side: sd, ramp });
+      return toon({ color: color ?? (src.color ? '#' + src.color.getHexString() : 0xffffff), side: sd, ramp });
     };
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     // decals sit a hair off the surface: no shadow of their own, and no ink (the outline pass draws whole quads)
