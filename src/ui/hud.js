@@ -80,6 +80,17 @@ export function createHudUI({ engine, flow, labels, root = document.body }) {
   // the top left row: Menu, and the Map button in map packs (src/ui/map.js)
   const row = Object.assign(document.createElement('div'), { className: 'ui top-btns' });
   row.append(menu); root.append(row);
+  // the Notebook button, so the notebook is never a hidden key (Tyler, 2026-12-04: "nothing at all that tells us about
+  // the Notebook. I forgot its even a thing"). Added after the Map button (made right after this), so the row reads
+  // Menu, Map, Notebook.
+  const pack = engine.pack ?? {};
+  const hasNotebook = (pack.readables?.items ?? []).length || Object.values(pack.rooms ?? {}).some((r) => r.summary);
+  if (hasNotebook) {
+    const nb = Object.assign(document.createElement('button'), { className: 'ui menu-btn', type: 'button', hidden: true, innerHTML: '<kbd>N</kbd>Notebook' });
+    nb.addEventListener('click', () => { nb.blur(); engine.reading?.openNotebook(); });
+    queueMicrotask(() => row.append(nb));
+    (function frame() { nb.hidden = !(flow.state === 'play' && !engine.locked); requestAnimationFrame(frame); })();
+  }
 
   // ---------------------------------------------------------------- walking hint: until the first step or drag
   // the way to move that the setting gives: click to walk (the default), or mouse look

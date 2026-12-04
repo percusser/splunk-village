@@ -186,9 +186,7 @@
 .reader.notebook .tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .reader.notebook [data-pane="1"] .rooms a { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
 .reader.notebook [data-pane="1"] .rooms a span { font-size: var(--s-hint); }
-.reader.notebook footer.act { gap: 1rem; }
-.reader.notebook footer.act .go:disabled { opacity: 0.6; cursor: progress; }
-.reader.notebook footer.act span, .sum .pdf p, .sum .note { text-wrap: pretty; }   /* no word left alone on the last line */
+.sum .pdf p, .sum .note { text-wrap: pretty; }   /* no word left alone on the last line */
 
 /* ---- what E does right now, beside the thing it uses */
 .prompt {
@@ -310,13 +308,12 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
 .reader.menu .body { padding-bottom: 1.6rem; }
 .reader.menu .choices { gap: 0.55rem; }
 .reader.menu .choice { font-weight: 600; color: var(--text); }
-.reader.help .keys, .reader.brief .keys { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
-.reader.help .keys li, .reader.brief .keys li { display: grid; grid-template-columns: 9.6rem 1fr; gap: 1rem; align-items: center; line-height: 1.45; }
-.reader.brief .keys { margin-top: 0.9rem; }
-.reader.brief .keys li { grid-template-columns: auto 1fr; gap: 0.75rem; }
-.reader.help .chips, .reader.brief .chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
-.reader.help .chips kbd.k, .reader.brief .chips kbd.k { min-width: 1.9rem; text-align: center; }
-.reader.help .does, .reader.brief .does { color: var(--text); }
+.reader.help .keys { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+.reader.help .keys li { display: grid; grid-template-columns: 9.6rem 1fr; gap: 1rem; align-items: center; line-height: 1.45; }
+.reader.help .keys li.say { grid-template-columns: 1fr; }
+.reader.help .chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.reader.help .chips kbd.k { min-width: 1.9rem; text-align: center; }
+.reader.help .does { color: var(--text); }
 .reader.help .note { margin: 1rem 0 0; padding-top: 0.9rem; border-top: 1px solid var(--line-weak); font-size: var(--s-hint); line-height: 1.5; color: var(--text-2); }
 .reader.help footer.act { justify-content: flex-end; padding-block: 1rem; }
 
@@ -367,39 +364,56 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
   @keyframes boot-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
 }
 
-/* ---- the brief: after Start, before the first step, over the same lobby shot */
-.scrim .reader.brief { width: min(40rem, calc(100vw - 2rem)); }
-.reader.brief header { padding-bottom: 0.6rem; }
-.reader.brief .body { padding-bottom: 1.2rem; }
-.reader.brief .body h2 { margin: 1.2rem 0 0.5rem; }
-.reader.brief .body p { margin-bottom: 0; }
-.reader.brief .situation { color: var(--text); }
-/* the first move sits beside Begin, the last thing read before play */
-.reader.brief footer.act { gap: 0.75rem 1rem; flex-wrap: wrap; }
-.reader.brief footer.act .first { flex: 1 1 14rem; margin: 0; font-size: var(--s-name); font-weight: 700; line-height: 1.4; color: var(--text); text-wrap: pretty; }
-.boot[data-ready] { cursor: pointer; z-index: 3; }
-/* the goal: one line under the situation, in the heavier weight */
-.reader.brief .goal { margin-top: 0.7rem; color: var(--text); font-weight: 600; }
-.reader.brief .obj-intro { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.35rem; }
-.reader.brief .obj-intro li { color: var(--text); }
-.reader.brief .obj-intro li::marker { color: var(--text-3); }
-.reader.brief footer.act { gap: 1rem; }
+/* ---- the brief: after Start, before the first step, over the same lobby shot. Four parts under their own headings,
+   in two columns wherever the screen is wide enough; one type size for reading, a larger bold one for each heading */
+.scrim .reader.brief { width: min(64rem, calc(100vw - 3rem)); }
+.reader.brief header { padding: 2rem 2.4rem 1.4rem; }
+.reader.brief .body { padding: 0 2.4rem 2rem; color: var(--text-2); }
+.reader.brief .cols { display: grid; gap: 1.8rem 3rem; }
+.reader.brief .col { display: grid; align-content: start; gap: 1.8rem; }
+.reader.brief .part { padding-top: 1.1rem; border-top: 1px solid var(--line-weak); }
+.reader.brief .body h2 { margin: 0 0 0.55rem; font-size: var(--s-choice); }
+.reader.brief .body p { margin: 0; max-width: 60ch; }
+.reader.brief .obj-intro, .reader.brief .moves { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.45rem; }
+.reader.brief li::marker { color: var(--text-3); }
+@media (min-width: 760px) {
+  .reader.brief .cols { grid-template-columns: 1fr 1fr; }
+  .reader.brief .cols:has(> .col:empty) { grid-template-columns: 1fr; }
+}
+/* the first move sits beside Begin, the last thing read before play, and the one bold line */
+.reader.brief footer.act { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1.2rem 2.4rem 1.4rem; }
+.reader.brief footer.act .first { flex: 1 1 16rem; margin: 0; font-size: var(--s-name); font-weight: 700; line-height: 1.4; color: var(--text); text-wrap: pretty; }
 .reader.brief footer .close { padding-left: 0.85rem; }
 .reader.brief footer .go { padding: calc(0.5rem + 2px) calc(1.6rem + 2px); }
-/* a short, wide screen (a phone on its side): a wide card with the two parts side by side, so nothing scrolls */
-@media (max-height: 480px) and (min-width: 600px) {
-  .scrim .reader.brief { width: min(70rem, calc(100vw - 2rem)); }
+.boot[data-ready] { cursor: pointer; z-index: 3; }
+/* a short screen (a phone on its side, a small laptop window): tighter spacing, so the whole brief shows at once */
+@media (max-height: 640px) {
+  .reader.brief header { padding: 1.2rem 2rem 0.8rem; }
+  .reader.brief .body { padding: 0 2rem 1.2rem; }
+  .reader.brief .cols, .reader.brief .col { gap: 1rem 2.4rem; }
+  .reader.brief .part { padding-top: 0.8rem; }
   .reader.brief .body p { max-width: none; }
-  .reader.brief .cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
-  .reader.brief .cols:has(> :only-child) { grid-template-columns: 1fr; }
-  .reader.brief .body h2 { margin-top: 0; }
-  .reader.brief footer.act { padding-top: 0.6rem; padding-bottom: 0.8rem; }
+  .reader.brief footer.act { padding: 0.8rem 2rem 0.9rem; }
 }
-/* the smallest phones on their side: the same, in the smaller text size */
-@media (max-height: 480px) and (min-width: 600px) and (max-width: 760px) {
-  .reader.brief .body { font-size: var(--s-hint); }
-  .reader.brief .body h2 { font-size: var(--s-hint); }
-  .reader.brief header { padding-top: 1rem; }
+/* a phone on its side: two columns, the smaller reading size, the least spacing */
+@media (max-height: 480px) {
+  .scrim .reader.brief { width: calc(100vw - 2rem); max-height: calc(100vh - 1.5rem); }
+  .reader.brief .cols { grid-template-columns: 1fr 1fr; }
+  .reader.brief header { padding: 0.9rem 1.6rem 0.5rem; }
+  .reader.brief .body { padding: 0 1.6rem 0.8rem; font-size: var(--s-hint); line-height: 1.45; }
+  .reader.brief .cols, .reader.brief .col { gap: 0.6rem 2rem; }
+  .reader.brief .part { padding-top: 0.5rem; }
+  .reader.brief .body h2 { font-size: var(--s-name); margin-bottom: 0.25rem; }
+  .reader.brief .obj-intro, .reader.brief .moves { gap: 0.2rem; }
+  .reader.brief footer.act { padding: 0.6rem 1.6rem 0.7rem; }
+}
+/* a phone held upright: one column, with less space between the parts */
+@media (max-width: 520px) {
+  .reader.brief header { padding: 1.4rem 1.4rem 0.9rem; }
+  .reader.brief .body { padding: 0 1.4rem 1.2rem; font-size: var(--s-hint); line-height: 1.5; }
+  .reader.brief .col, .reader.brief .cols { gap: 1rem; }
+  .reader.brief .part { padding-top: 0.8rem; }
+  .reader.brief footer.act { padding: 0.9rem 1.4rem 1rem; }
 }
 .lockup .go { margin-top: 0.8rem; padding: calc(0.7rem + 2px) calc(2.2rem + 2px); font-size: var(--s-line); font-weight: 700; }
 

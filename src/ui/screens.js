@@ -51,7 +51,7 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
   // ---------------------------------------------------------------- brief
   // After Start, before the first step: the situation, the goal, and what the learner practices. All of it is the
   // pack's but the goal line, which the engine writes from what really ends the run (and what the score counts): one
-  // short line, with no heading and no talk of scores (docs/copy-standard.md, section 3).
+  // short line under What to do, with no talk of scores (docs/copy-standard.md, section 3).
   let brief = null;
   // The goal: the pack's own line when it has one, else written from what really ends the run.
   function goalLine() {
@@ -75,16 +75,21 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
     const goal = goalLine(), first = firstStep();
     brief = document.createElement('div');
     brief.className = 'ui scrim brief-scrim';
-    brief.innerHTML = `<section class="reader brief" role="dialog" aria-label="Before you start" data-part="brief"><header><div><h1>Before you start</h1></div></header><div class="body">`
-      // the two parts sit side by side on a short, wide screen (a phone on its side), so the whole brief shows at once
-      + '<div class="cols">'
-      // how to move sits in the brief too, so nobody starts without it (Tyler, 2026-12-03: "we need the getting
-      // around information in the Before you start modal"); the main way only, and the Getting around button opens the rest
-      + `<div>${pack.intro ? `<p class="situation">${inline(pack.intro)}</p>` : ''}${goal ? `<p class="goal">${goal}</p>` : ''}`
-      + `<ul class="keys">${keyRows().slice(0, 1).map(([k, t]) => `<li><span class="chips">${k}</span><span class="does">${t}</span></li>`).join('')}</ul></div>`
-      + (objs.length ? `<div><h2>By the end, you can</h2><ul class="obj-intro" data-part="objectives">${objs.map((o) => `<li>${esc(o.move)}</li>`).join('')}</ul></div>` : '')
-      + '</div>'
-      + `</div><footer class="act">${first ? `<p class="first">${first}</p>` : ''}<button class="close" type="button" data-part="howto-open">Getting around</button><button class="go plain" type="button">Begin</button></footer></section>`;
+    // Four parts, each under its own heading, in two columns on a wide screen (Tyler, 2026-12-04: "shoving too much
+    // shit into a small square ... no headings for any sections"). The click rows only: the keys are behind All controls.
+    const moves = keyRows().filter(([k]) => !k);
+    // the notebook gets its own line, so nobody forgets it is there (Tyler, 2026-12-04)
+    if (hasNotebook()) moves.push(['', `${matchMedia('(hover: none) and (pointer: coarse)').matches ? 'Tap' : 'Use'} the Notebook button at the top left to reread what each team does and when to call them.`]);
+    const part = (h, html) => `<section class="part"><h2>${h}</h2>${html}</section>`;
+    brief.innerHTML = `<section class="reader brief" role="dialog" aria-label="Before you start" data-part="brief"><header><div><h1>Before you start</h1></div></header><div class="body"><div class="cols">`
+      + '<div class="col">'
+      + (pack.intro ? part('The job', `<p>${inline(pack.intro)}</p>`) : '')
+      + (goal ? part('What to do', `<p>${goal}</p>`) : '')
+      + '</div><div class="col">'
+      + (objs.length ? part('By the end, you can', `<ul class="obj-intro" data-part="objectives">${objs.map((o) => `<li>${esc(o.move)}</li>`).join('')}</ul>`) : '')
+      + part('Getting around', `<ul class="moves">${moves.map(([, t]) => `<li>${t}</li>`).join('')}</ul>`)
+      + '</div></div>'
+      + `</div><footer class="act">${first ? `<p class="first">${first}</p>` : ''}<button class="close" type="button" data-part="howto-open">All controls</button><button class="go plain" type="button">Begin</button></footer></section>`;
     root.append(brief);
     brief.querySelector('.go').addEventListener('click', () => flow.begin());
     brief.querySelector('[data-part="howto-open"]').addEventListener('click', () => flow.openHelp());
@@ -106,9 +111,18 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
     const look = engine.settings?.mouseLook;
     // a touch screen with no mouse (a phone): a tap walks, and there are no walking keys to name
     const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-    return touch ? [[K('Tap'), talks ? 'Walk there. Tap a person to walk up and talk.' : 'Walk there.']] : look
-      ? [[K('Mouse'), 'Look around. Press Esc to release the mouse.'], [K('W', 'A', 'S', 'D'), 'Walk. A and D step sideways.'], [K('Click'), 'Talk to the person in the middle of the screen.']]
-      : [[K('Click'), talks ? 'Walk there. Click a person to walk up and talk.' : 'Walk there.'], [K('W', 'S'), 'Walk forward or back.'], [K('A', 'D'), 'Turn.']];
+    // The click and tap rows say what to click and what happens, in a whole sentence with no chip (Tyler, 2026-12-04:
+    // "Click / Walk there. Click a person to walk up and talk." made "zero sense to a brand new person").
+    const press = touch ? 'Tap' : 'Click';
+    const walk = [['', `${press} a spot on the floor to walk there.`], ...(talks ? [['', `${press} a person to walk up and talk to them.`]] : [])];
+    return touch ? walk : look
+      ? [[K('Mouse'), 'Look around. Press Esc to release the mouse.'], [K('W', 'A', 'S', 'D'), 'Walk. A and D step sideways.'], ['', 'Click the person in the middle of the screen to talk to them.']]
+      : [...walk, [K('W', 'S'), 'Walk forward or back.'], [K('A', 'D'), 'Turn.']];
+  }
+  const hasNotebook = () => (pack.readables?.items ?? []).length || Object.values(pack.rooms ?? {}).some((r) => r.summary);
+  // a row with no chip is one sentence across the whole row
+  function keyList(rows) {
+    return rows.map(([k, t]) => k ? `<li><span class="chips">${k}</span><span class="does">${t}</span></li>` : `<li class="say"><span class="does">${t}</span></li>`).join('');
   }
   function showModal(kind) {
     modal?.remove();
@@ -130,7 +144,7 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
         + '</ul></div></section>';
     } else {
       modal.innerHTML = `<section class="reader help" role="dialog" aria-label="Getting around" data-part="howto"><header><div><h1>Getting around</h1></div><button class="close" type="button" data-a="back"><kbd>Q</kbd>Close</button></header><div class="body"><ul class="keys">`
-        + keyRows().map(([k, t]) => `<li><span class="chips">${k}</span><span class="does">${t}</span></li>`).join('') + '</ul></div></section>';
+        + keyList([...keyRows(), ...(hasNotebook() ? [matchMedia('(hover: none) and (pointer: coarse)').matches ? ['', 'Tap Notebook at the top left to reread what each team does and when to call them.'] : [`<kbd class="k">N</kbd>`, 'Open the Notebook: what each team does and when to call them.']] : [])]) + '</ul></div></section>';
     }
     root.append(modal);
     modal.addEventListener('click', (e) => {

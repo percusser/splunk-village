@@ -2,7 +2,6 @@
 // Short reads open as a plaque; a plaque that would scroll at this window size, and every long read, opens as pages
 // turned with the arrow keys. A page ends only on a whole block, and a heading, or a line that leads into what
 // follows (ends in ":"), moves to the next page with it.
-import { saveTakeaway } from '../takeaway.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
@@ -221,19 +220,8 @@ export function createReaderUI({ engine, root = document.body }) {
       body.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b === t)));
       body.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t.dataset.tab; });
     }));
-    if (pack.takeaway && summaries.length) {
-      const f = document.createElement('footer');
-      f.className = 'act';
-      f.innerHTML = '<span>A PDF of every room\'s summary, with lines to fill in</span><button class="go plain" type="button">Download</button>';
-      const btn = f.querySelector('button');
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        const ok = await saveTakeaway(pack);
-        btn.disabled = false;
-        if (!ok) f.querySelector('span').textContent = 'The PDF could not be made in this browser.';
-      });
-      panel.append(f);
-    }
+    // the PDF of every summary is on the end screen only (Tyler, 2026-12-04: "the Download button should only be at the
+    // end of the activity")
   }
   function closePanel() { panel?.remove(); panel = null; cur = null; showPrompt(); }
   bus.on('read-open', (e) => { openRead(e); showPrompt(); });
