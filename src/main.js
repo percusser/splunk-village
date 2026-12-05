@@ -15,12 +15,18 @@ import { createTalkUI } from './ui/talk.js';
 import { createMapUI } from './ui/map.js';
 import { createScreens } from './ui/screens.js';
 import { createSound } from './sound.js';
+import { preloadPeople } from './people.js';
 
 const q = new URLSearchParams(location.search);
 // the pack: injected as window.__ENGINE_CONTENT__ after the build, else the default in content.js
 const pack = window.__ENGINE_CONTENT__ ?? (await import('../content.js')).default;
 for (const problem of validatePack(pack)) console.error('pack: ' + problem);
 document.title = pack.title;
+// The start screens (src/ui/front.js) are up already; everything here loads behind them. The people, most of the
+// download, start at once, beside the office and the player, and the start hears how far it has got.
+const front = window.__front;
+THREE.DefaultLoadingManager.onProgress = (url, loaded, total) => front?.progress(loaded / Math.max(total, 1));
+preloadPeople(pack);
 const map = await loadMap(pack.map);   // the world: map.build(), map.sun, map.views (src/maps/)
 const palette = PALETTES[map.palette];
 usePalette(palette);
@@ -67,9 +73,10 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+const heroLoad = loadCharacter(palette);   // downloads while the office is built
 await map.build(scene, palette, pack);   // the pack: a map with rooms writes their names on its signs
 shots = createShots({ scene, camera, map, walkFov: () => walkFov });
-const hero = await loadCharacter(palette);
+const hero = await heroLoad;
 scene.add(hero.root);
 window.__character = hero.used; window.__hero = hero;   // for tests
 
@@ -89,7 +96,7 @@ const labels = createLabels(pack);
 const flow = createFlow({ engine, pack, lms, labels });
 engine.flow = flow;
 engine.shots = shots;
-engine.sound = createSound({ bus: engine.bus });
+engine.sound = createSound({ bus: engine.bus, audio: front?.audio });
 createHudUI({ engine, flow, labels });
 createTalkUI({ engine, flow, labels });
 createScreens({ engine, flow, labels, shots, camera, map });
@@ -423,6 +430,8 @@ function tick(now) {
 }
 requestAnimationFrame(tick);
 requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = true; }));
+// Begin on the start screens (src/ui/front.js) starts walking: at once if it was pressed while this loaded, else on Begin
+front?.ready(() => { flow.start(); flow.begin(); });
 
 // test hooks for the shot script
 window.__ink = ink; window.__player = player; window.__cam = cam; window.__scene = scene; window.__camera = camera; window.__hero = hero;

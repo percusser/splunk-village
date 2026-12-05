@@ -364,6 +364,11 @@ kbd.k { font: 600 var(--s-hint)/1 var(--body); padding: 0.3rem 0.5rem; border-ra
   @keyframes boot-dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
 }
 
+/* ---- the start (src/ui/front.js): one layer over the page while the office loads, the saved title shot filling it */
+.front { position: fixed; inset: 0; z-index: 5; background: #1a1c20; }
+.front-shot { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.reader.brief footer.act .wait { margin: 0; padding: calc(0.5rem + 2px) 0; font-weight: 700; line-height: 1.4; color: var(--text); font-variant-numeric: tabular-nums; }
+
 /* ---- the brief: after Start, before the first step, over the same lobby shot. Four parts under their own headings,
    in two columns wherever the screen is wide enough; one type size for reading, a larger bold one for each heading */
 .scrim .reader.brief { width: min(64rem, calc(100vw - 3rem)); }

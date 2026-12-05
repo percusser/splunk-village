@@ -97,11 +97,19 @@ const yawOf = (obj) => new THREE.Euler().setFromQuaternion(obj.getWorldQuaternio
 /** heading (rotation.y) that makes a +z-facing person look from (x, z) toward (tx, tz) */
 const headingTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
 
+// The files themselves, fetched as soon as the pack is known (preloadPeople), alongside the office and the player,
+// instead of after them; loadModel prepares each one when the people are placed.
+const files = new Map();   // url -> Promise<gltf>
+const fetchModel = (url) => { if (!files.has(url)) files.set(url, loader.loadAsync(url)); return files.get(url); };
+/** Start downloading every person the pack names. A file that fails is reported when the people are placed. */
+export function preloadPeople(pack) {
+  for (const p of pack.people ?? []) if (p.model) fetchModel(PEOPLE.dir + p.model + '.glb').catch(() => {});
+}
 const models = new Map();   // url -> Promise<{ gltf, used, stride }>
 function loadModel(name) {
   const url = PEOPLE.dir + name + '.glb';
   if (!models.has(url)) {
-    models.set(url, loader.loadAsync(url).then((gltf) => {
+    models.set(url, fetchModel(url).then((gltf) => {
       // A person is drawn two-sided whatever the file says. Four models (vikram, zainab, obinna, lihua) came with a
       // single-sided material; the shadow pass then drew only their back faces, and their own clothes and faces were
       // shadowed in patches that changed from frame to frame (Tyler, 2026-12-03).

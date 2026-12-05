@@ -1,134 +1,26 @@
-// Whole-screen and panel parts the flow shows: the title card, the menu and Getting around, the end questions, and the end
+// Whole-screen and panel parts the flow shows once the game is running: the menu and Getting around, the end questions, and the end
 // screen (name tags on the floor shot, and a small panel). All text is the pack's or fixed engine copy.
 import * as THREE from 'three';
 import { CHECK, DASH, esc, inline } from './icons.js';
 import { saveTakeaway, takeawayRooms } from '../takeaway.js';
+import { hasNotebook, helpHtml } from './start-cards.js';
 
 export function createScreens({ engine, flow, labels, shots, camera, map, root = document.body }) {
   const { bus, progress, reading } = engine;
   const pack = engine.pack;
   const Q = flow.questions;
-  let title = null, modal = null, ask = null, endEls = [], layoutId = 0;
+  let modal = null, ask = null, endEls = [], layoutId = 0;
   // a map pack's end shot names its rooms (the teams), not the people in them
   const endRooms = map?.rooms && pack.rooms ? Object.keys(map.rooms).filter((id) => pack.rooms[id]?.name) : [];
 
-  // ---------------------------------------------------------------- title
-  function showTitle() {
-    title?.remove();
-    const why = (pack.why ?? []).map((l, i) => `<p${i === 0 ? ' class="why"' : ''}>${inline(l)}</p>`).join('');
-    title = document.createElement('div');
-    title.className = 'ui title';
-    title.innerHTML = `<div class="title-scrim"></div><div class="lockup" data-part="title"><h1 class="display">${esc(pack.title)}</h1>${why}<button class="go plain" type="button" data-part="press">Start</button></div>`
-      + '<button class="sound-toggle" type="button" data-part="sound"></button>';
-    root.append(title);
-    enterScreen(title);
-    const go = title.querySelector('.go');
-    go.addEventListener('click', () => flow.start());
-    if (engine.sound) engine.sound.mountToggle(title.querySelector('.sound-toggle'));
-  }
-
-  // The loading screen in index.html becomes the Enter screen once the title is ready. Browsers play no sound before a
-  // click, so this click starts the title music and the title screen is never silent (Tyler, 2026-12-04: "we need a
-  // screen before the title screen shows up"). It sits over the title card, with the name in the same place.
-  function enterScreen(title) {
-    const boot = document.getElementById('boot');
-    if (!boot || boot.dataset.ready) return;
-    boot.dataset.ready = '1';
-    boot.classList.remove('title');   // one title card on the page: the Enter screen is its own screen
-    title.hidden = true;              // the title waits under it, so nothing is shown twice
-    boot.querySelector('.boot-note')?.insertAdjacentHTML('afterend', '<button class="go plain" type="button" data-part="enter">Enter</button>');
-    boot.querySelector('.boot-note')?.remove();
-    root.append(boot);
-    const key = (e) => {
-      if (e.repeat || (e.code !== 'Enter' && e.code !== 'Space')) return;
-      e.preventDefault(); e.stopImmediatePropagation(); enter();
-    };
-    function enter() { removeEventListener('keydown', key, true); boot.remove(); title.hidden = false; }
-    boot.addEventListener('click', enter);
-    addEventListener('keydown', key, true);
-  }
-
-  // ---------------------------------------------------------------- brief
-  // After Start, before the first step: the situation, the goal, and what the learner practices. All of it is the
-  // pack's but the goal line, which the engine writes from what really ends the run (and what the score counts): one
-  // short line under What to do, with no talk of scores (docs/copy-standard.md, section 3).
-  let brief = null;
-  // The goal: the pack's own line when it has one, else written from what really ends the run.
-  function goalLine() {
-    if (pack.goal) return inline(pack.goal);
-    const rooms = progress.roomIds?.length ?? 0;
-    if (rooms) return `Talk to someone in each of the ${rooms} rooms${Q.when === 'room' && Q.total ? ', and answer what they ask you' : ''}.`;
-    const n = progress.total;
-    return !n ? '' : progress.mode === 'checklist' ? `Finish the ${n} things on your list.` : `Find all ${n} people and things.`;
-  }
-  // The first move, on its own line beside Begin, so nobody has to dig for it (Tyler, 2026-12-03: "I dont know that I
-  // should go talk to the receptionist in the lobby"; 2026-12-04: "buried in useless text"). The pack's line, else the
-  // name of the first lead the floor ring marks.
-  function firstStep() {
-    if (pack.firstStep) return inline(pack.firstStep);
-    const first = engine.markers?.next;
-    return first?.post?.room ? `Start with ${esc(labels.name(first.id))}.` : '';
-  }
-  function showBrief() {
-    brief?.remove();
-    const objs = (flow.objectives?.list ?? []).filter((o) => o.move);
-    const goal = goalLine(), first = firstStep();
-    brief = document.createElement('div');
-    brief.className = 'ui scrim brief-scrim';
-    // Four parts, each under its own heading, in two columns on a wide screen (Tyler, 2026-12-04: "shoving too much
-    // shit into a small square ... no headings for any sections"). The click rows only: the keys are behind All controls.
-    const moves = keyRows().filter(([k]) => !k);
-    // the notebook gets its own line, so nobody forgets it is there (Tyler, 2026-12-04)
-    if (hasNotebook()) moves.push(['', `${matchMedia('(hover: none) and (pointer: coarse)').matches ? 'Tap' : 'Use'} the Notebook button at the top left to reread what each team does and when to call them.`]);
-    const part = (h, html) => `<section class="part"><h2>${h}</h2>${html}</section>`;
-    brief.innerHTML = `<section class="reader brief" role="dialog" aria-label="Before you start" data-part="brief"><header><div><h1>Before you start</h1></div></header><div class="body"><div class="cols">`
-      + '<div class="col">'
-      + (pack.intro ? part('The job', `<p>${inline(pack.intro)}</p>`) : '')
-      + (goal ? part('What to do', `<p>${goal}</p>`) : '')
-      + '</div><div class="col">'
-      + (objs.length ? part('By the end, you can', `<ul class="obj-intro" data-part="objectives">${objs.map((o) => `<li>${esc(o.move)}</li>`).join('')}</ul>`) : '')
-      + part('Getting around', `<ul class="moves">${moves.map(([, t]) => `<li>${t}</li>`).join('')}</ul>`)
-      + '</div></div>'
-      + `</div><footer class="act">${first ? `<p class="first">${first}</p>` : ''}<button class="close" type="button" data-part="howto-open">All controls</button><button class="go plain" type="button">Begin</button></footer></section>`;
-    root.append(brief);
-    brief.querySelector('.go').addEventListener('click', () => flow.begin());
-    brief.querySelector('[data-part="howto-open"]').addEventListener('click', () => flow.openHelp());
-  }
-  // one listener for both cards, so the key that leaves the title card does not also skip the brief
-  addEventListener('keydown', (e) => {
-    if (e.repeat || (e.code !== 'Enter' && e.code !== 'Space')) return;
-    if (flow.state === 'title') { e.preventDefault(); flow.start(); }
-    else if (flow.state === 'brief') { e.preventDefault(); flow.begin(); }
-  });
+  // The Enter screen, the title and the brief are the start's (src/ui/front.js): they show before the office loads.
 
   // ---------------------------------------------------------------- menu and Getting around
-  // How the learner moves, in three rows at most: the key chips on the left, what they do on the right. Every other
-  // key is on the control it works (Menu, Map, Next, Leave, each choice, the Talk and Read prompt), so it is not
-  // listed again here (docs/copy-standard.md, section 4).
-  function keyRows() {
-    const K = (...k) => k.map((x) => `<kbd class="k">${x}</kbd>`).join('');
-    const talks = (pack.people ?? []).some((p) => p.talk);
-    const look = engine.settings?.mouseLook;
-    // a touch screen with no mouse (a phone): a tap walks, and there are no walking keys to name
-    const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
-    // The click and tap rows say what to click and what happens, in a whole sentence with no chip (Tyler, 2026-12-04:
-    // "Click / Walk there. Click a person to walk up and talk." made "zero sense to a brand new person").
-    const press = touch ? 'Tap' : 'Click';
-    const walk = [['', `${press} a spot on the floor to walk there.`], ...(talks ? [['', `${press} a person to walk up and talk to them.`]] : [])];
-    return touch ? walk : look
-      ? [[K('Mouse'), 'Look around. Press Esc to release the mouse.'], [K('W', 'A', 'S', 'D'), 'Walk. A and D step sideways.'], ['', 'Click the person in the middle of the screen to talk to them.']]
-      : [...walk, [K('W', 'S'), 'Walk forward or back.'], [K('A', 'D'), 'Turn.']];
-  }
-  const hasNotebook = () => (pack.readables?.items ?? []).length || Object.values(pack.rooms ?? {}).some((r) => r.summary);
-  // a row with no chip is one sentence across the whole row
-  function keyList(rows) {
-    return rows.map(([k, t]) => k ? `<li><span class="chips">${k}</span><span class="does">${t}</span></li>` : `<li class="say"><span class="does">${t}</span></li>`).join('');
-  }
   function showModal(kind) {
     modal?.remove();
     modal = document.createElement('div');
     modal.className = 'ui scrim';
-    const nb = (pack.readables?.items ?? []).length || Object.values(pack.rooms ?? {}).some((r) => r.summary);
+    const nb = hasNotebook(pack);
     const mp = progress.mode === 'map';
     if (kind === 'menu') {
       // the setting says its state in a word and a mark, never color alone
@@ -142,10 +34,7 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
         + [['resume', 'Resume'], ...(mp ? [['map', 'Map']] : []), ['help', 'Getting around'], ...(nb ? [['notebook', 'Notebook']] : []), ...(noMouse ? [] : [['mouse', 'Mouse look', state]]), ...(engine.sound ? [['sound', 'Sound', sound]] : []), ['restart', 'Restart']]
           .map(([a, t, tag], i) => `<li><button class="choice" type="button" data-a="${a}"${a === 'mouse' ? ` role="switch" aria-checked="${look}"` : a === 'sound' ? ` role="switch" aria-checked="${on}" data-part="sound"` : ''}><span class="key">${i + 1}</span><span class="txt">${t}</span>${tag ?? ''}</button></li>`).join('')
         + '</ul></div></section>';
-    } else {
-      modal.innerHTML = `<section class="reader help" role="dialog" aria-label="Getting around" data-part="howto"><header><div><h1>Getting around</h1></div><button class="close" type="button" data-a="back"><kbd>Q</kbd>Close</button></header><div class="body"><ul class="keys">`
-        + keyList([...keyRows(), ...(hasNotebook() ? [matchMedia('(hover: none) and (pointer: coarse)').matches ? ['', 'Tap Notebook at the top left to reread what each team does and when to call them.'] : [`<kbd class="k">N</kbd>`, 'Open the Notebook: what each team does and when to call them.']] : [])]) + '</ul></div></section>';
-    }
+    } else modal.innerHTML = helpHtml(pack, engine.settings?.mouseLook);
     root.append(modal);
     modal.addEventListener('click', (e) => {
       const b = e.target.closest('[data-a]'); if (!b) { if (e.target === modal) kind === 'menu' ? flow.resume() : flow.closeHelp(); return; }
@@ -367,10 +256,7 @@ export function createScreens({ engine, flow, labels, shots, camera, map, root =
   // ---------------------------------------------------------------- state changes
   function onState() {
     const s = flow.state;
-    if (s !== 'title') { title?.remove(); title = null; }
-    if (s !== 'brief') { brief?.remove(); brief = null; } else if (!brief) showBrief();
     if (s === 'menu') showModal('menu'); else if (s === 'help') showModal('help'); else { modal?.remove(); modal = null; }
-    if (s === 'title' && !title) showTitle();
     if (s === 'questions') showAsk(); else if (ask) { ask.remove(); ask = null; }
     if (s === 'end') showEnd(); else clearEnd();
   }
